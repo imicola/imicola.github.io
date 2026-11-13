@@ -1,471 +1,690 @@
-<!DOCTYPE html>
-<html lang="zh"><head><title>Windows神秘卡顿排查-DoSvc的WMI死循环 --from imicola</title><meta charset="utf-8"/><link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com"/><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto Serif SC:wght@400;700&amp;family=Source Sans Pro:ital,wght@0,400;0,600;1,400;1,600&amp;family=JetBrains Mono:wght@400;600&amp;display=swap"/><link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin="anonymous"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="og:site_name" content="imicola's Blog"/><meta property="og:title" content="Windows神秘卡顿排查-DoSvc的WMI死循环 --from imicola"/><meta property="og:type" content="website"/><meta name="twitter:card" content="summary_large_image"/><meta name="twitter:title" content="Windows神秘卡顿排查-DoSvc的WMI死循环 --from imicola"/><meta name="twitter:description" content="一场”光标夺舍”事故:揪出 Windows DoSvc 的 WMI 死循环 笔记本突然卡到鼠标和光标打架、键盘迟钝得像泡在水里,但前台程序居然还在正常跑。第一时间怀疑自己中了银狐木马。最后发现是 Windows 自带的”传递优化”服务陷入了 WMI 查询死循环——今天这篇是一次完整的复盘,也是一份 Windows 输入卡顿的排查 SOP。 1."/><meta property="og:description" content="一场”光标夺舍”事故:揪出 Windows DoSvc 的 WMI 死循环 笔记本突然卡到鼠标和光标打架、键盘迟钝得像泡在水里,但前台程序居然还在正常跑。第一时间怀疑自己中了银狐木马。最后发现是 Windows 自带的”传递优化”服务陷入了 WMI 查询死循环——今天这篇是一次完整的复盘,也是一份 Windows 输入卡顿的排查 SOP。 1."/><meta property="og:image:alt" content="一场”光标夺舍”事故:揪出 Windows DoSvc 的 WMI 死循环 笔记本突然卡到鼠标和光标打架、键盘迟钝得像泡在水里,但前台程序居然还在正常跑。第一时间怀疑自己中了银狐木马。最后发现是 Windows 自带的”传递优化”服务陷入了 WMI 查询死循环——今天这篇是一次完整的复盘,也是一份 Windows 输入卡顿的排查 SOP。 1."/><meta property="twitter:domain" content="imicola.github.io"/><meta property="og:url" content="https://imicola.github.io/SRE入门/技巧/Windows神秘卡顿排查-DoSvc的WMI死循环"/><meta property="twitter:url" content="https://imicola.github.io/SRE入门/技巧/Windows神秘卡顿排查-DoSvc的WMI死循环"/><link rel="icon" href="../../static/icon.png"/><meta name="description" content="一场”光标夺舍”事故:揪出 Windows DoSvc 的 WMI 死循环 笔记本突然卡到鼠标和光标打架、键盘迟钝得像泡在水里,但前台程序居然还在正常跑。第一时间怀疑自己中了银狐木马。最后发现是 Windows 自带的”传递优化”服务陷入了 WMI 查询死循环——今天这篇是一次完整的复盘,也是一份 Windows 输入卡顿的排查 SOP。 1."/><meta name="generator" content="Quartz"/><link href="../../index.css" rel="stylesheet" type="text/css" spa-preserve/><style>.expand-button {
-  position: absolute;
-  display: flex;
-  float: right;
-  padding: 0.4rem;
-  margin: 0.3rem;
-  right: 0;
-  color: var(--gray);
-  border-color: var(--dark);
-  background-color: var(--light);
-  border: 1px solid;
-  border-radius: 5px;
-  opacity: 0;
-  transition: 0.2s;
-}
-.expand-button > svg {
-  fill: var(--light);
-  filter: contrast(0.3);
-}
-.expand-button:hover {
-  cursor: pointer;
-  border-color: var(--secondary);
-}
-.expand-button:focus {
-  outline: 0;
-}
-
-pre:hover > .expand-button {
-  opacity: 1;
-  transition: 0.2s;
-}
-
-#mermaid-container {
-  position: fixed;
-  contain: layout;
-  z-index: 999;
-  left: 0;
-  top: 0;
-  width: 100vw;
-  height: 100vh;
-  overflow: hidden;
-  display: none;
-  backdrop-filter: blur(4px);
-  background: rgba(0, 0, 0, 0.5);
-}
-#mermaid-container.active {
-  display: inline-block;
-}
-#mermaid-container > #mermaid-space {
-  border: 1px solid var(--lightgray);
-  background-color: var(--light);
-  border-radius: 5px;
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  height: 80vh;
-  width: 80vw;
-  overflow: hidden;
-}
-#mermaid-container > #mermaid-space > .mermaid-content {
-  padding: 2rem;
-  position: relative;
-  transform-origin: 0 0;
-  transition: transform 0.1s ease;
-  overflow: visible;
-  min-height: 200px;
-  min-width: 200px;
-}
-#mermaid-container > #mermaid-space > .mermaid-content pre {
-  margin: 0;
-  border: none;
-}
-#mermaid-container > #mermaid-space > .mermaid-content svg {
-  max-width: none;
-  height: auto;
-}
-#mermaid-container > #mermaid-space > .mermaid-controls {
-  position: absolute;
-  bottom: 20px;
-  right: 20px;
-  display: flex;
-  gap: 8px;
-  padding: 8px;
-  background: var(--light);
-  border: 1px solid var(--lightgray);
-  border-radius: 6px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  z-index: 2;
-}
-#mermaid-container > #mermaid-space > .mermaid-controls .mermaid-control-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--lightgray);
-  background: var(--light);
-  color: var(--dark);
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 16px;
-  font-family: var(--bodyFont);
-  transition: all 0.2s ease;
-}
-#mermaid-container > #mermaid-space > .mermaid-controls .mermaid-control-button:hover {
-  background: var(--lightgray);
-}
-#mermaid-container > #mermaid-space > .mermaid-controls .mermaid-control-button:active {
-  transform: translateY(1px);
-}
-#mermaid-container > #mermaid-space > .mermaid-controls .mermaid-control-button:nth-child(2) {
-  width: auto;
-  padding: 0 12px;
-  font-size: 14px;
-}
-/*# sourceMappingURL=data:application/json;charset=utf-8;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VSb290IjoiRDpcXOabplxcbXktYmxvZ1xccXVhcnR6XFxjb21wb25lbnRzXFxzdHlsZXMiLCJzb3VyY2VzIjpbIm1lcm1haWQuaW5saW5lLnNjc3MiXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6IkFBQUE7RUFDRTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTs7QUFFQTtFQUNFO0VBQ0E7O0FBR0Y7RUFDRTtFQUNBOztBQUdGO0VBQ0U7OztBQUtGO0VBQ0U7RUFDQTs7O0FBSUo7RUFDRTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBOztBQUVBO0VBQ0U7O0FBR0Y7RUFDRTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTs7QUFFQTtFQUNFO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBOztBQUVBO0VBQ0U7RUFDQTs7QUFHRjtFQUNFO0VBQ0E7O0FBSUo7RUFDRTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBOztBQUVBO0VBQ0U7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTtFQUNBO0VBQ0E7RUFDQTs7QUFFQTtFQUNFOztBQUdGO0VBQ0U7O0FBSUY7RUFDRTtFQUNBO0VBQ0EiLCJzb3VyY2VzQ29udGVudCI6WyIuZXhwYW5kLWJ1dHRvbiB7XG4gIHBvc2l0aW9uOiBhYnNvbHV0ZTtcbiAgZGlzcGxheTogZmxleDtcbiAgZmxvYXQ6IHJpZ2h0O1xuICBwYWRkaW5nOiAwLjRyZW07XG4gIG1hcmdpbjogMC4zcmVtO1xuICByaWdodDogMDsgLy8gTk9URTogcmlnaHQgd2lsbCBiZSBzZXQgaW4gbWVybWFpZC5pbmxpbmUudHNcbiAgY29sb3I6IHZhcigtLWdyYXkpO1xuICBib3JkZXItY29sb3I6IHZhcigtLWRhcmspO1xuICBiYWNrZ3JvdW5kLWNvbG9yOiB2YXIoLS1saWdodCk7XG4gIGJvcmRlcjogMXB4IHNvbGlkO1xuICBib3JkZXItcmFkaXVzOiA1cHg7XG4gIG9wYWNpdHk6IDA7XG4gIHRyYW5zaXRpb246IDAuMnM7XG5cbiAgJiA+IHN2ZyB7XG4gICAgZmlsbDogdmFyKC0tbGlnaHQpO1xuICAgIGZpbHRlcjogY29udHJhc3QoMC4zKTtcbiAgfVxuXG4gICY6aG92ZXIge1xuICAgIGN1cnNvcjogcG9pbnRlcjtcbiAgICBib3JkZXItY29sb3I6IHZhcigtLXNlY29uZGFyeSk7XG4gIH1cblxuICAmOmZvY3VzIHtcbiAgICBvdXRsaW5lOiAwO1xuICB9XG59XG5cbnByZSB7XG4gICY6aG92ZXIgPiAuZXhwYW5kLWJ1dHRvbiB7XG4gICAgb3BhY2l0eTogMTtcbiAgICB0cmFuc2l0aW9uOiAwLjJzO1xuICB9XG59XG5cbiNtZXJtYWlkLWNvbnRhaW5lciB7XG4gIHBvc2l0aW9uOiBmaXhlZDtcbiAgY29udGFpbjogbGF5b3V0O1xuICB6LWluZGV4OiA5OTk7XG4gIGxlZnQ6IDA7XG4gIHRvcDogMDtcbiAgd2lkdGg6IDEwMHZ3O1xuICBoZWlnaHQ6IDEwMHZoO1xuICBvdmVyZmxvdzogaGlkZGVuO1xuICBkaXNwbGF5OiBub25lO1xuICBiYWNrZHJvcC1maWx0ZXI6IGJsdXIoNHB4KTtcbiAgYmFja2dyb3VuZDogcmdiYSgwLCAwLCAwLCAwLjUpO1xuXG4gICYuYWN0aXZlIHtcbiAgICBkaXNwbGF5OiBpbmxpbmUtYmxvY2s7XG4gIH1cblxuICAmID4gI21lcm1haWQtc3BhY2Uge1xuICAgIGJvcmRlcjogMXB4IHNvbGlkIHZhcigtLWxpZ2h0Z3JheSk7XG4gICAgYmFja2dyb3VuZC1jb2xvcjogdmFyKC0tbGlnaHQpO1xuICAgIGJvcmRlci1yYWRpdXM6IDVweDtcbiAgICBwb3NpdGlvbjogZml4ZWQ7XG4gICAgdG9wOiA1MCU7XG4gICAgbGVmdDogNTAlO1xuICAgIHRyYW5zZm9ybTogdHJhbnNsYXRlKC01MCUsIC01MCUpO1xuICAgIGhlaWdodDogODB2aDtcbiAgICB3aWR0aDogODB2dztcbiAgICBvdmVyZmxvdzogaGlkZGVuO1xuXG4gICAgJiA+IC5tZXJtYWlkLWNvbnRlbnQge1xuICAgICAgcGFkZGluZzogMnJlbTtcbiAgICAgIHBvc2l0aW9uOiByZWxhdGl2ZTtcbiAgICAgIHRyYW5zZm9ybS1vcmlnaW46IDAgMDtcbiAgICAgIHRyYW5zaXRpb246IHRyYW5zZm9ybSAwLjFzIGVhc2U7XG4gICAgICBvdmVyZmxvdzogdmlzaWJsZTtcbiAgICAgIG1pbi1oZWlnaHQ6IDIwMHB4O1xuICAgICAgbWluLXdpZHRoOiAyMDBweDtcblxuICAgICAgcHJlIHtcbiAgICAgICAgbWFyZ2luOiAwO1xuICAgICAgICBib3JkZXI6IG5vbmU7XG4gICAgICB9XG5cbiAgICAgIHN2ZyB7XG4gICAgICAgIG1heC13aWR0aDogbm9uZTtcbiAgICAgICAgaGVpZ2h0OiBhdXRvO1xuICAgICAgfVxuICAgIH1cblxuICAgICYgPiAubWVybWFpZC1jb250cm9scyB7XG4gICAgICBwb3NpdGlvbjogYWJzb2x1dGU7XG4gICAgICBib3R0b206IDIwcHg7XG4gICAgICByaWdodDogMjBweDtcbiAgICAgIGRpc3BsYXk6IGZsZXg7XG4gICAgICBnYXA6IDhweDtcbiAgICAgIHBhZGRpbmc6IDhweDtcbiAgICAgIGJhY2tncm91bmQ6IHZhcigtLWxpZ2h0KTtcbiAgICAgIGJvcmRlcjogMXB4IHNvbGlkIHZhcigtLWxpZ2h0Z3JheSk7XG4gICAgICBib3JkZXItcmFkaXVzOiA2cHg7XG4gICAgICBib3gtc2hhZG93OiAwIDJweCA0cHggcmdiYSgwLCAwLCAwLCAwLjEpO1xuICAgICAgei1pbmRleDogMjtcblxuICAgICAgLm1lcm1haWQtY29udHJvbC1idXR0b24ge1xuICAgICAgICBkaXNwbGF5OiBmbGV4O1xuICAgICAgICBhbGlnbi1pdGVtczogY2VudGVyO1xuICAgICAgICBqdXN0aWZ5LWNvbnRlbnQ6IGNlbnRlcjtcbiAgICAgICAgd2lkdGg6IDMycHg7XG4gICAgICAgIGhlaWdodDogMzJweDtcbiAgICAgICAgcGFkZGluZzogMDtcbiAgICAgICAgYm9yZGVyOiAxcHggc29saWQgdmFyKC0tbGlnaHRncmF5KTtcbiAgICAgICAgYmFja2dyb3VuZDogdmFyKC0tbGlnaHQpO1xuICAgICAgICBjb2xvcjogdmFyKC0tZGFyayk7XG4gICAgICAgIGJvcmRlci1yYWRpdXM6IDRweDtcbiAgICAgICAgY3Vyc29yOiBwb2ludGVyO1xuICAgICAgICBmb250LXNpemU6IDE2cHg7XG4gICAgICAgIGZvbnQtZmFtaWx5OiB2YXIoLS1ib2R5Rm9udCk7XG4gICAgICAgIHRyYW5zaXRpb246IGFsbCAwLjJzIGVhc2U7XG5cbiAgICAgICAgJjpob3ZlciB7XG4gICAgICAgICAgYmFja2dyb3VuZDogdmFyKC0tbGlnaHRncmF5KTtcbiAgICAgICAgfVxuXG4gICAgICAgICY6YWN0aXZlIHtcbiAgICAgICAgICB0cmFuc2Zvcm06IHRyYW5zbGF0ZVkoMXB4KTtcbiAgICAgICAgfVxuXG4gICAgICAgIC8vIFN0eWxlIHRoZSByZXNldCBidXR0b24gZGlmZmVyZW50bHlcbiAgICAgICAgJjpudGgtY2hpbGQoMikge1xuICAgICAgICAgIHdpZHRoOiBhdXRvO1xuICAgICAgICAgIHBhZGRpbmc6IDAgMTJweDtcbiAgICAgICAgICBmb250LXNpemU6IDE0cHg7XG4gICAgICAgIH1cbiAgICAgIH1cbiAgICB9XG4gIH1cbn1cbiJdfQ== */</style><link href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" rel="stylesheet" type="text/css" spa-preserve/><script src="../../prescript.js" type="application/javascript" spa-preserve></script><script type="application/javascript" spa-preserve>const fetchData = fetch("../../static/contentIndex.json").then(data => data.json())</script><link rel="alternate" type="application/rss+xml" title="RSS Feed" href="https://imicola.github.io/index.xml"/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/><meta property="og:image" content="https://imicola.github.io/SRE入门/技巧/Windows神秘卡顿排查-DoSvc的WMI死循环-og-image.webp"/><meta property="og:image:url" content="https://imicola.github.io/SRE入门/技巧/Windows神秘卡顿排查-DoSvc的WMI死循环-og-image.webp"/><meta name="twitter:image" content="https://imicola.github.io/SRE入门/技巧/Windows神秘卡顿排查-DoSvc的WMI死循环-og-image.webp"/><meta property="og:image:type" content="image/.webp"/></head><body data-slug="SRE入门/技巧/Windows神秘卡顿排查-DoSvc的WMI死循环"><div id="quartz-root" class="page"><div id="quartz-body"><div class="left sidebar"><h2 class="page-title"><a href="../..">imicola's Blog</a></h2><div class="spacer mobile-only"></div><div class="flex-component" style="flex-direction: row; flex-wrap: nowrap; gap: 1rem;"><div style="flex-grow: 1; flex-shrink: 1; flex-basis: auto; order: 0; align-self: center; justify-self: center;"><div class="search"><button class="search-button"><p>搜索</p><svg role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 19.9 19.7"><title>Search</title><g class="search-path" fill="none"><path stroke-linecap="square" d="M18.5 18.3l-5.4-5.4"></path><circle cx="8" cy="8" r="7"></circle></g></svg></button><div class="search-container"><div class="search-space"><input autocomplete="off" class="search-bar" name="search" type="text" aria-label="搜索些什么" placeholder="搜索些什么"/><div class="search-layout" data-preview="true"></div></div></div></div></div><div style="flex-grow: 0; flex-shrink: 1; flex-basis: auto; order: 0; align-self: center; justify-self: center;"><button class="darkmode"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" class="dayIcon" x="0px" y="0px" viewBox="0 0 35 35" style="enable-background:new 0 0 35 35" xml:space="preserve" aria-label="暗色模式"><title>暗色模式</title><path d="M6,17.5C6,16.672,5.328,16,4.5,16h-3C0.672,16,0,16.672,0,17.5    S0.672,19,1.5,19h3C5.328,19,6,18.328,6,17.5z M7.5,26c-0.414,0-0.789,0.168-1.061,0.439l-2,2C4.168,28.711,4,29.086,4,29.5    C4,30.328,4.671,31,5.5,31c0.414,0,0.789-0.168,1.06-0.44l2-2C8.832,28.289,9,27.914,9,27.5C9,26.672,8.329,26,7.5,26z M17.5,6    C18.329,6,19,5.328,19,4.5v-3C19,0.672,18.329,0,17.5,0S16,0.672,16,1.5v3C16,5.328,16.671,6,17.5,6z M27.5,9    c0.414,0,0.789-0.168,1.06-0.439l2-2C30.832,6.289,31,5.914,31,5.5C31,4.672,30.329,4,29.5,4c-0.414,0-0.789,0.168-1.061,0.44    l-2,2C26.168,6.711,26,7.086,26,7.5C26,8.328,26.671,9,27.5,9z M6.439,8.561C6.711,8.832,7.086,9,7.5,9C8.328,9,9,8.328,9,7.5    c0-0.414-0.168-0.789-0.439-1.061l-2-2C6.289,4.168,5.914,4,5.5,4C4.672,4,4,4.672,4,5.5c0,0.414,0.168,0.789,0.439,1.06    L6.439,8.561z M33.5,16h-3c-0.828,0-1.5,0.672-1.5,1.5s0.672,1.5,1.5,1.5h3c0.828,0,1.5-0.672,1.5-1.5S34.328,16,33.5,16z     M28.561,26.439C28.289,26.168,27.914,26,27.5,26c-0.828,0-1.5,0.672-1.5,1.5c0,0.414,0.168,0.789,0.439,1.06l2,2    C28.711,30.832,29.086,31,29.5,31c0.828,0,1.5-0.672,1.5-1.5c0-0.414-0.168-0.789-0.439-1.061L28.561,26.439z M17.5,29    c-0.829,0-1.5,0.672-1.5,1.5v3c0,0.828,0.671,1.5,1.5,1.5s1.5-0.672,1.5-1.5v-3C19,29.672,18.329,29,17.5,29z M17.5,7    C11.71,7,7,11.71,7,17.5S11.71,28,17.5,28S28,23.29,28,17.5S23.29,7,17.5,7z M17.5,25c-4.136,0-7.5-3.364-7.5-7.5    c0-4.136,3.364-7.5,7.5-7.5c4.136,0,7.5,3.364,7.5,7.5C25,21.636,21.636,25,17.5,25z"></path></svg><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" class="nightIcon" x="0px" y="0px" viewBox="0 0 100 100" style="enable-background:new 0 0 100 100" xml:space="preserve" aria-label="亮色模式"><title>亮色模式</title><path d="M96.76,66.458c-0.853-0.852-2.15-1.064-3.23-0.534c-6.063,2.991-12.858,4.571-19.655,4.571  C62.022,70.495,50.88,65.88,42.5,57.5C29.043,44.043,25.658,23.536,34.076,6.47c0.532-1.08,0.318-2.379-0.534-3.23  c-0.851-0.852-2.15-1.064-3.23-0.534c-4.918,2.427-9.375,5.619-13.246,9.491c-9.447,9.447-14.65,22.008-14.65,35.369  c0,13.36,5.203,25.921,14.65,35.368s22.008,14.65,35.368,14.65c13.361,0,25.921-5.203,35.369-14.65  c3.872-3.871,7.064-8.328,9.491-13.246C97.826,68.608,97.611,67.309,96.76,66.458z"></path></svg></button></div><div style="flex-grow: 0; flex-shrink: 1; flex-basis: auto; order: 0; align-self: center; justify-self: center;"><button class="readermode"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" class="readerIcon" fill="currentColor" stroke="currentColor" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round" width="64px" height="64px" viewBox="0 0 24 24" aria-label="阅读模式"><title>阅读模式</title><g transform="translate(-1.8, -1.8) scale(1.15, 1.2)"><path d="M8.9891247,2.5 C10.1384702,2.5 11.2209868,2.96705384 12.0049645,3.76669482 C12.7883914,2.96705384 13.8709081,2.5 15.0202536,2.5 L18.7549359,2.5 C19.1691495,2.5 19.5049359,2.83578644 19.5049359,3.25 L19.5046891,4.004 L21.2546891,4.00457396 C21.6343849,4.00457396 21.9481801,4.28672784 21.9978425,4.6528034 L22.0046891,4.75457396 L22.0046891,20.25 C22.0046891,20.6296958 21.7225353,20.943491 21.3564597,20.9931534 L21.2546891,21 L2.75468914,21 C2.37499337,21 2.06119817,20.7178461 2.01153575,20.3517706 L2.00468914,20.25 L2.00468914,4.75457396 C2.00468914,4.37487819 2.28684302,4.061083 2.65291858,4.01142057 L2.75468914,4.00457396 L4.50368914,4.004 L4.50444233,3.25 C4.50444233,2.87030423 4.78659621,2.55650904 5.15267177,2.50684662 L5.25444233,2.5 L8.9891247,2.5 Z M4.50368914,5.504 L3.50468914,5.504 L3.50468914,19.5 L10.9478955,19.4998273 C10.4513189,18.9207296 9.73864328,18.5588115 8.96709342,18.5065584 L8.77307039,18.5 L5.25444233,18.5 C4.87474657,18.5 4.56095137,18.2178461 4.51128895,17.8517706 L4.50444233,17.75 L4.50368914,5.504 Z M19.5049359,17.75 C19.5049359,18.1642136 19.1691495,18.5 18.7549359,18.5 L15.2363079,18.5 C14.3910149,18.5 13.5994408,18.8724714 13.0614828,19.4998273 L20.5046891,19.5 L20.5046891,5.504 L19.5046891,5.504 L19.5049359,17.75 Z M18.0059359,3.999 L15.0202536,4 L14.8259077,4.00692283 C13.9889509,4.06666544 13.2254227,4.50975805 12.7549359,5.212 L12.7549359,17.777 L12.7782651,17.7601316 C13.4923805,17.2719483 14.3447024,17 15.2363079,17 L18.0059359,16.999 L18.0056891,4.798 L18.0033792,4.75457396 L18.0056891,4.71 L18.0059359,3.999 Z M8.9891247,4 L6.00368914,3.999 L6.00599909,4.75457396 L6.00599909,4.75457396 L6.00368914,4.783 L6.00368914,16.999 L8.77307039,17 C9.57551536,17 10.3461406,17.2202781 11.0128313,17.6202194 L11.2536891,17.776 L11.2536891,5.211 C10.8200889,4.56369974 10.1361548,4.13636104 9.37521067,4.02745763 L9.18347055,4.00692283 L8.9891247,4 Z"></path></g></svg></button></div></div><div class="explorer" data-behavior="link" data-collapsed="collapsed" data-savestate="true" data-data-fns="{&quot;order&quot;:[&quot;filter&quot;,&quot;map&quot;,&quot;sort&quot;],&quot;sortFn&quot;:&quot;(a,b)=>!a.isFolder&amp;&amp;!b.isFolder||a.isFolder&amp;&amp;b.isFolder?a.displayName.localeCompare(b.displayName,void 0,{numeric:!0,sensitivity:\&quot;base\&quot;}):!a.isFolder&amp;&amp;b.isFolder?1:-1&quot;,&quot;filterFn&quot;:&quot;node=>node.slugSegment!==\&quot;tags\&quot;&quot;,&quot;mapFn&quot;:&quot;node=>node&quot;}"><button type="button" class="explorer-toggle mobile-explorer hide-until-loaded" data-mobile="true" aria-controls="explorer-content"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-menu"><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="18" y2="18"></line></svg></button><button type="button" class="title-button explorer-toggle desktop-explorer" data-mobile="false" aria-expanded="true"><h2>探索</h2><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="5 8 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="fold"><polyline points="6 9 12 15 18 9"></polyline></svg></button><div class="explorer-content" aria-expanded="false"><ul class="explorer-ul overflow" id="list-0"><li class="overflow-end"></li></ul></div><template id="template-file"><li><a href="#"></a></li></template><template id="template-folder"><li><div class="folder-container"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="5 8 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="folder-icon"><polyline points="6 9 12 15 18 9"></polyline></svg><div><button class="folder-button"><span class="folder-title"></span></button></div></div><div class="folder-outer"><ul class="content"></ul></div></li></template></div></div><div class="center"><div class="page-header"><div class="popover-hint"><nav class="breadcrumb-container" aria-label="breadcrumbs"><div class="breadcrumb-element"><a href="../../">Home</a><p> ❯ </p></div><div class="breadcrumb-element"><a href="../../SRE入门/">SRE入门</a><p> ❯ </p></div><div class="breadcrumb-element"><a href="../../SRE入门/技巧/">技巧</a><p> ❯ </p></div><div class="breadcrumb-element"><a href>Windows神秘卡顿排查 DoSvc的WMI死循环</a></div></nav><h1 class="article-title">Windows神秘卡顿排查-DoSvc的WMI死循环</h1><p show-comma="true" class="content-meta"><time datetime="2026-07-03T16:00:00.000Z">2026年7月04日</time><span>17分钟阅读</span></p></div></div><article class="popover-hint"><h1 id="一场光标夺舍事故揪出-windows-dosvc-的-wmi-死循环">一场”光标夺舍”事故:揪出 Windows DoSvc 的 WMI 死循环<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#一场光标夺舍事故揪出-windows-dosvc-的-wmi-死循环" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h1>
-<blockquote>
-<p>笔记本突然卡到鼠标和光标打架、键盘迟钝得像泡在水里,但前台程序居然还在正常跑。第一时间怀疑自己中了银狐木马。最后发现是 Windows 自带的”传递优化”服务陷入了 WMI 查询死循环——<strong>今天这篇是一次完整的复盘,也是一份 Windows 输入卡顿的排查 SOP</strong>。</p>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>一场&quot;光标夺舍&quot;事故:揪出 Windows DoSvc 的 WMI 死循环</title>
+<meta name="description" content="笔记本突然卡到鼠标和光标打架、键盘迟钝得像泡在水里,但前台程序居然还在正常跑。第一时间怀疑自己中了银狐木马。最后发现是 Windows 自带的&quot;传递优化&quot;服务陷入了 WMI 查询死循环——今天这篇是一次完整的复盘,也是…">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%227%22%20fill%3D%22%23244B8C%22%2F%3E%3Cpath%20d%3D%22M12%206.2c3.2%200%205.8%202.6%205.8%205.8s-2.6%205.8-5.8%205.8S6.2%2015.2%206.2%2012c0-2.1%201-3.9%202.7-4.9%22%20fill%3D%22none%22%20stroke%3D%22%23FAF8F5%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.2%22%20fill%3D%22%23FAF8F5%22%2F%3E%3C%2Fsvg%3E">
+<script>(function(){try{var q=/[?&]theme=(light|dark)/.exec(location.search);var t=localStorage.getItem("garden-theme");var ok=/^(light|dark)$/.test(t);var m=window.matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light";document.documentElement.dataset.theme=q?q[1]:ok?t:m;}catch(e){}})()</script>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FAF8F5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101217" media="(prefers-color-scheme: dark)">
+<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/serif-400.woff2" crossorigin>
+<link rel="stylesheet" href="/assets/katex.css">
+<link rel="stylesheet" href="/assets/theme.css?v=3cee6521b">
+<script src="/assets/app.js?v=3cee6521b" defer></script>
+</head>
+<body id="top" data-page="note">
+<a class="skip" href="#main">跳到正文</a>
+<nav class="nav-rail" id="nav-rail" aria-label="主导航">
+  <div class="rail-top">
+    <a class="rail-brand" href="/" aria-label="imicola 学习笔记档案" title="imicola 学习笔记档案"><svg class="icon icon-brand" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6" fill="currentColor" fill-opacity="0.14"/><path d="M12 6.5c3.2 0 5.5 2.3 5.5 5.5s-2.3 5.5-5.5 5.5S6.5 15.2 6.5 12c0-2.1 1-3.9 2.7-4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/></svg><span class="visually-hidden">imicola</span></a>
+    <button class="rail-fab" id="search-trigger" type="button" aria-label="检索笔记" aria-haspopup="dialog" aria-controls="search-dialog" title="检索笔记 (⌘K)">
+      <span class="rail-fab-icon" aria-hidden="true"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>
+      <span class="rail-fab-kbd" aria-hidden="true">⌘K</span>
+    </button>
+  </div>
+  <div class="rail-items">
+    <a class="rail-dest" href="/">
+      <span class="rail-pill" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5h3V21h4a1 1 0 0 0 1-1V9.5"/></svg></span>
+      <span class="rail-label">主页</span>
+    </a>
+    <button type="button" class="rail-dest" id="drawer-toggle" aria-expanded="false" aria-controls="drawer">
+      <span class="rail-pill" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h6l2 2h8a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V7A1.5 1.5 0 0 1 4 5.5Z"/><path d="M7.5 12h9M7.5 15.5h6"/></svg></span>
+      <span class="rail-label">目录</span>
+    </button>
+    <a class="rail-dest" href="/archive.html">
+      <span class="rail-pill" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4.5" rx="1.5"/><path d="M5 8.5v10A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-10"/><path d="M9.5 13h5"/></svg></span>
+      <span class="rail-label">归档</span>
+    </a>
+    <a class="rail-dest" href="/tags.html">
+      <span class="rail-pill" aria-hidden="true"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 3H6a2 2 0 0 0-2 2v6.5a2 2 0 0 0 .59 1.41l7.5 7.5a2 2 0 0 0 2.82 0l5.5-5.5a2 2 0 0 0 0-2.82l-7.5-7.5A2 2 0 0 0 12.5 3Z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg></span>
+      <span class="rail-label">标签</span>
+    </a>
+  </div>
+  <div class="rail-foot">
+    <button type="button" class="rail-icon-btn" id="focus-toggle" data-focus-toggle aria-pressed="false" aria-label="专注阅读" title="专注阅读 (F)"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+    <div class="rail-theme" role="group" aria-label="配色主题">
+      <button type="button" class="rail-icon-btn" data-theme-set="light" aria-label="浅色主题" aria-pressed="true" title="浅色主题"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></button>
+      <button type="button" class="rail-icon-btn" data-theme-set="dark" aria-label="深色主题" aria-pressed="false" title="深色主题"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg></button>
+    </div>
+  </div>
+</nav>
+<header class="mobile-bar has-title" id="mobile-bar">
+  <div class="mobile-brand-wrap">
+    <a class="mobile-brand" href="/"><svg class="icon icon-brand" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6" fill="currentColor" fill-opacity="0.14"/><path d="M12 6.5c3.2 0 5.5 2.3 5.5 5.5s-2.3 5.5-5.5 5.5S6.5 15.2 6.5 12c0-2.1 1-3.9 2.7-4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/></svg><span>imicola</span></a>
+    <span class="mobile-title" id="mobile-title">一场&quot;光标夺舍&quot;事故:揪出 Windows DoSvc 的 WMI 死循环</span>
+  </div>
+  <div class="mobile-actions">
+    <button class="mobile-search-btn" id="mobile-search-trigger" type="button" aria-label="搜索笔记" aria-haspopup="dialog" aria-controls="search-dialog">
+      <svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><span>搜索</span>
+    </button>
+    <div class="seg seg-compact" role="group" aria-label="配色主题">
+      <span class="seg-thumb" aria-hidden="true"></span>
+      <button type="button" data-theme-set="light" aria-label="浅色主题" aria-pressed="true"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></button>
+      <button type="button" data-theme-set="dark" aria-label="深色主题" aria-pressed="false"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="float-bar has-title" id="float-bar" role="region" aria-label="阅读状态栏">
+  <div class="float-bar-inner">
+    <span class="float-title" id="float-title">一场&quot;光标夺舍&quot;事故:揪出 Windows DoSvc 的 WMI 死循环</span>
+    <div class="float-actions">
+      <button type="button" class="float-btn" data-focus-toggle aria-pressed="false" aria-label="专注阅读" title="专注阅读 (F)"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+      <button type="button" class="float-btn float-search-btn" data-open-search aria-label="检索笔记" title="检索笔记 (⌘K)"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><kbd class="float-kbd" aria-hidden="true">⌘K</kbd></button>
+      <button type="button" class="float-btn float-theme-btn" data-theme-toggle aria-label="切换配色主题" title="切换配色主题"><span class="theme-icon-light" aria-hidden="true"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg></span><span class="theme-icon-dark" aria-hidden="true"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></span></button>
+    </div>
+  </div>
+  <div class="float-prog" aria-hidden="true"><span id="progress-bar"></span></div>
+</div>
+<aside class="vault-sheet" id="drawer" aria-label="目录与标签" aria-hidden="true">
+  <div class="vault-sheet-head">
+    <div>
+      <h2 class="vault-sheet-title">知识库目录</h2>
+      <p class="vault-sheet-sub">237 篇笔记 · 67 个文件夹</p>
+    </div>
+    <button type="button" class="icon-btn" id="drawer-close" aria-label="关闭目录"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="vault-sheet-body">
+    <section class="vault-section panel">
+      <h3 class="panel-title">目录</h3>
+      <ul class="tree"><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 ACM"></button>
+    <a class="tree-label" href="/cat/ACM.html">ACM</a><span class="count">55</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E5%A5%87%E5%A6%99C%2B%2B%E7%94%A8%E6%B3%95.html">奇妙C++用法</a><span class="count">3</span></div></li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 算法"></button>
+    <a class="tree-label" href="/cat/ACM/%E7%AE%97%E6%B3%95.html">算法</a><span class="count">48</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E7%AE%97%E6%B3%95/DP%20%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92.html">DP 动态规划</a><span class="count">4</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E7%AE%97%E6%B3%95/%E6%95%B0%E8%AE%BA.html">数论</a><span class="count">5</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E7%AE%97%E6%B3%95/%E5%9B%BE%E8%AE%BA.html">图论</a><span class="count">3</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%AE%B5%E6%A0%91Seg.html">线段树Seg</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E7%AE%97%E6%B3%95/%E6%9D%82%E9%A1%B9%E7%AC%94%E8%AE%B0.html">杂项笔记</a><span class="count">5</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 题解"></button>
+    <a class="tree-label" href="/cat/ACM/%E9%A2%98%E8%A7%A3.html">题解</a><span class="count">4</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E9%A2%98%E8%A7%A3/Atcoder.html">Atcoder</a><span class="count">1</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E9%A2%98%E8%A7%A3/Codeforces.html">Codeforces</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E9%A2%98%E8%A7%A3/%E6%95%A3%E9%A2%98%E9%A2%98%E8%A7%A3.html">散题题解</a><span class="count">1</span></div></li></ul></div>
+</li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-6);--cat-bg:var(--tone-6-bg);--cat-on-bg:var(--tone-6-on-bg);--cat-surface:var(--tone-6-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 imicola的思绪小屋"></button>
+    <a class="tree-label" href="/cat/imicola%E7%9A%84%E6%80%9D%E7%BB%AA%E5%B0%8F%E5%B1%8B.html">imicola的思绪小屋</a><span class="count">13</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/imicola%E7%9A%84%E6%80%9D%E7%BB%AA%E5%B0%8F%E5%B1%8B/%E6%80%9D%E8%80%83.html">思考</a><span class="count">4</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/imicola%E7%9A%84%E6%80%9D%E7%BB%AA%E5%B0%8F%E5%B1%8B/%E9%9A%8F%E7%AC%94.html">随笔</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/imicola%E7%9A%84%E6%80%9D%E7%BB%AA%E5%B0%8F%E5%B1%8B/%E9%97%B2%E8%B0%88.html">闲谈</a><span class="count">6</span></div></li></ul></div>
+</li><li class="tree-node" data-open="true">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="true" aria-label="展开或收起 SRE入门"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8.html">SRE入门</a><span class="count">63</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Docker.html">Docker</a><span class="count">3</span></div></li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 Go语言"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Go%E8%AF%AD%E8%A8%80.html">Go语言</a><span class="count">17</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Go%E8%AF%AD%E8%A8%80/HTTP%E5%BC%80%E5%8F%91.html">HTTP开发</a><span class="count">7</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 k8s"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/k8s.html">k8s</a><span class="count">10</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/k8s/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0.html">项目笔记</a><span class="count">8</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-6);--cat-bg:var(--tone-6-bg);--cat-on-bg:var(--tone-6-on-bg);--cat-surface:var(--tone-6-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 Lab"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab.html">Lab</a><span class="count">3</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab/%E7%AE%80%E5%8D%95%E7%9A%84%E7%AB%AF%E5%8F%A3%E8%BF%BD%E8%B8%AA%E5%B7%A5%E5%85%B7.html">简单的端口追踪工具</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab/%E9%A1%B9%E7%9B%AE.html">项目</a><span class="count">1</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 Linux"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Linux.html">Linux</a><span class="count">23</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Linux/Linux%E7%B3%BB%E7%BB%9F.html">Linux系统</a><span class="count">10</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Linux/%E5%B8%B8%E8%A7%81%E5%91%BD%E4%BB%A4.html">常见命令</a><span class="count">11</span></div></li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 高级Linux知识"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Linux/%E9%AB%98%E7%BA%A7Linux%E7%9F%A5%E8%AF%86.html">高级Linux知识</a><span class="count">2</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Linux/%E9%AB%98%E7%BA%A7Linux%E7%9F%A5%E8%AF%86/proc.html">proc</a><span class="count">2</span></div></li></ul></div>
+</li></ul></div>
+</li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/%E5%B7%A5%E5%85%B7.html">工具</a><span class="count">4</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/%E6%8A%80%E5%B7%A7.html" aria-current="page">技巧</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/%E7%BD%91%E7%BB%9C.html">网络</a><span class="count">1</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 编程语言"></button>
+    <a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80.html">编程语言</a><span class="count">28</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 C++"></button>
+    <a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/C%2B%2B.html">C++</a><span class="count">22</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/C%2B%2B/STL.html">STL</a><span class="count">13</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/C%2B%2B/%E5%9F%BA%E7%A1%80%E8%AF%AD%E6%B3%95.html">基础语法</a><span class="count">9</span></div></li></ul></div>
+</li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/Java.html">Java</a><span class="count">2</span></div></li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 Python"></button>
+    <a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/Python.html">Python</a><span class="count">4</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 CS61A"></button>
+    <a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/Python/CS61A.html">CS61A</a><span class="count">4</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/Python/CS61A/Something.html">Something</a><span class="count">2</span></div></li></ul></div>
+</li></ul></div>
+</li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 归档"></button>
+    <a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3.html">归档</a><span class="count">53</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 大二上期末"></button>
+    <a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%BA%8C%E4%B8%8A%E6%9C%9F%E6%9C%AB.html">大二上期末</a><span class="count">7</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%BA%8C%E4%B8%8A%E6%9C%9F%E6%9C%AB/%E5%A4%8D%E5%8F%98%E5%87%BD%E6%95%B0.html">复变函数</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%BA%8C%E4%B8%8A%E6%9C%9F%E6%9C%AB/%E6%A6%82%E7%8E%87%E8%AE%BA.html">概率论</a><span class="count">3</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%BA%8C%E4%B8%8A%E6%9C%9F%E6%9C%AB/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84.html">数据结构</a><span class="count">2</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 大一下期末"></button>
+    <a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%B8%80%E4%B8%8B%E6%9C%9F%E6%9C%AB.html">大一下期末</a><span class="count">19</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%B8%80%E4%B8%8B%E6%9C%9F%E6%9C%AB/%E5%A4%A7%E5%AD%A6%E7%89%A9%E7%90%86.html">大学物理</a><span class="count">3</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%B8%80%E4%B8%8B%E6%9C%9F%E6%9C%AB/%E9%AB%98%E7%AD%89%E6%95%B0%E5%AD%A6.html">高等数学</a><span class="count">6</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%B8%80%E4%B8%8B%E6%9C%9F%E6%9C%AB/%E7%A6%BB%E6%95%A3%E6%95%B0%E5%AD%A6.html">离散数学</a><span class="count">8</span></div></li></ul></div>
+</li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-6);--cat-bg:var(--tone-6-bg);--cat-on-bg:var(--tone-6-on-bg);--cat-surface:var(--tone-6-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%B8%80%E4%B8%8B%E6%9A%91%E6%9C%9F%E8%AE%A1%E5%88%92.html">大一下暑期计划</a><span class="count">4</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E6%A6%82%E7%8E%87%E8%AE%BA%E4%B8%8E%E6%95%B0%E7%90%86%E7%BB%9F%E8%AE%A1.html">概率论与数理统计</a><span class="count">8</span></div></li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 计算机组成原理"></button>
+    <a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BB%84%E6%88%90%E5%8E%9F%E7%90%86.html">计算机组成原理</a><span class="count">6</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BB%84%E6%88%90%E5%8E%9F%E7%90%86/%E8%AF%BE%E4%B8%8A%E7%AC%94%E8%AE%B0.html">课上笔记</a><span class="count">5</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 数据结构"></button>
+    <a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84.html">数据结构</a><span class="count">3</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E8%AF%BE%E4%B8%8A%E7%AC%94%E8%AE%B0.html">课上笔记</a><span class="count">3</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 数据库系统"></button>
+    <a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E6%95%B0%E6%8D%AE%E5%BA%93%E7%B3%BB%E7%BB%9F.html">数据库系统</a><span class="count">5</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E6%95%B0%E6%8D%AE%E5%BA%93%E7%B3%BB%E7%BB%9F/SQL.html">SQL</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E6%95%B0%E6%8D%AE%E5%BA%93%E7%B3%BB%E7%BB%9F/%E8%AF%BE%E4%B8%8A%E6%95%99%E5%AD%A6.html">课上教学</a><span class="count">3</span></div></li></ul></div>
+</li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 基础入门"></button>
+    <a class="tree-label" href="/cat/%E5%9F%BA%E7%A1%80%E5%85%A5%E9%97%A8.html">基础入门</a><span class="count">11</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%9F%BA%E7%A1%80%E5%85%A5%E9%97%A8/MIT-Missing-Semester.html">MIT-Missing-Semester</a><span class="count">8</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%9F%BA%E7%A1%80%E5%85%A5%E9%97%A8/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BD%91%E7%BB%9C.html">计算机网络</a><span class="count">1</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%9F%BA%E7%A1%80%E5%85%A5%E9%97%A8/%E4%B8%80%E4%BA%9B%E7%9F%A5%E8%AF%86.html">一些知识</a><span class="count">2</span></div></li></ul></div>
+</li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E6%A8%A1%E6%9D%BF.html">模板</a><span class="count">1</span></div></li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 杂项"></button>
+    <a class="tree-label" href="/cat/%E6%9D%82%E9%A1%B9.html">杂项</a><span class="count">13</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E6%9D%82%E9%A1%B9/Latex.html">Latex</a><span class="count">4</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E6%9D%82%E9%A1%B9/%E6%8A%98%E8%85%BE.html">折腾</a><span class="count">2</span></div></li></ul></div>
+</li></ul>
+    </section>
+    <section class="vault-section panel">
+      <h3 class="panel-title">标签</h3>
+      <div class="chips"><a class="chip" href="/tags/docker.html">docker<span class="count">3</span></a><a class="chip" href="/tags/go.html">go<span class="count">3</span></a><a class="chip" href="/tags/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BD%91%E7%BB%9C.html">计算机网络<span class="count">2</span></a><a class="chip" href="/tags/%E6%9D%82%E8%B0%88.html">杂谈<span class="count">1</span></a></div>
+    </section>
+    <section class="vault-section vault-summary panel">
+      <h3 class="panel-title">关于</h3>
+      <p class="drawer-about">用 Obsidian 写作，静态生成。</p>
+    </section>
+  </div>
+</aside>
+<main id="main" class="stage stage--note">
+<div class="note-stage" id="note-stage">
+  <article class="note" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <header class="note-head">
+      <nav class="crumbs" aria-label="面包屑"><a href="/cat/SRE%E5%85%A5%E9%97%A8.html">SRE入门</a><span class="sep" aria-hidden="true">/</span><a href="/cat/SRE%E5%85%A5%E9%97%A8/%E6%8A%80%E5%B7%A7.html">技巧</a></nav>
+      <h1 class="note-title" data-vt="vt-n-rsqyly">一场&quot;光标夺舍&quot;事故:揪出 Windows DoSvc 的 WMI 死循环</h1>
+      <div class="note-meta"><span class="meta-item"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 9.5h18"/></svg><time datetime="2026 07 04">2026 07 04</time></span><span class="meta-item"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>2,625 字 · 约 7 分钟</span></span></div>
+      
+    </header>
+    <nav class="toc-inline" aria-label="本文目录">
+  <details>
+    <summary>本文目录 · 17 节</summary>
+    <ol><li><a href="#1事故现场">1. 事故现场</a></li><li><a href="#2排查方法论sre分层排除法">2. 排查方法论:SRE 分层排除法</a></li><li><a href="#3时间线复盘用日志还原的真相">3. 时间线复盘(用日志还原的真相)</a></li><li><a href="#4一步步怎么定位的心路历程">4. 一步步怎么定位的(心路历程)</a></li><li><a href="#41第一次跑偏网易uu远程的gvinput驱动">4.1 第一次跑偏:网易 UU 远程的 gvinput 驱动</a></li><li><a href="#42系统日志干净的诡异">4.2 系统日志干净的诡异</a></li><li><a href="#43wmi5858风暴浮出水面">4.3 WMI 5858 风暴浮出水面</a></li><li><a href="#44拆穿svchost的马甲是dosvc">4.4 拆穿 svchost 的马甲:是 DoSvc</a></li><li><a href="#45为什么症状这么诡异三个症状的解释">4.5 为什么症状这么诡异?——三个症状的解释</a></li><li><a href="#5神助攻清单根因之外加重因素">5. 神助攻清单(根因之外加重因素)</a></li><li><a href="#6处置与根治">6. 处置与根治</a></li><li><a href="#61立即止血">6.1 立即止血</a></li><li><a href="#62根治防止复发">6.2 根治(防止复发)</a></li><li><a href="#63卸掉fuel">6.3 卸掉 fuel</a></li><li><a href="#7复用windows神秘卡顿排查脚本">7. 复用:Windows 神秘卡顿排查脚本</a></li><li><a href="#8几条血泪教训">8. 几条血泪教训</a></li><li><a href="#9进一步阅读">9. 进一步阅读</a></li></ol>
+  </details>
+</nav>
+    <div class="prose"><blockquote>
+<p>笔记本突然卡到鼠标和光标打架、键盘迟钝得像泡在水里,但前台程序居然还在正常跑。第一时间怀疑自己中了银狐木马。最后发现是 Windows 自带的"传递优化"服务陷入了 WMI 查询死循环——<strong>今天这篇是一次完整的复盘,也是一份 Windows 输入卡顿的排查 SOP</strong>。</p>
 </blockquote>
-<h2 id="1-事故现场">1. 事故现场<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#1-事故现场" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<h2 id="1事故现场">1. 事故现场</h2>
 <p>2026/07/04 晚上,我在 WSL 里 coding 一个 Wails 程序,大概连续调试了一个小时。然后机器突然开始抽风:</p>
 <ul>
-<li><strong>光标和鼠标”打架”</strong>:鼠标移动方向和光标实际表现不一致,光标会自己跳、自己飘</li>
+<li><strong>光标和鼠标"打架"</strong>:鼠标移动方向和光标实际表现不一致,光标会自己跳、自己飘</li>
 <li><strong>键盘输入严重迟钝</strong>:敲下去到屏幕出现有可感知的延迟</li>
 <li><strong>但前台程序仍然正常运行</strong>:VSCode、浏览器都没卡死,功能该响应还是响应</li>
 <li><strong>任务管理器自己挂了</strong></li>
 </ul>
 <p>这种症状组合太诡异了。前台程序正常说明 CPU/磁盘其实没被打满,被卡住的只有输入子系统。第一反应是——**是不是被 RAT(远控木马)夺舍了? **甚至一度怀疑是银狐家族,毕竟那玩意就是冲着中文用户来的。</p>
 <p>事后证明,<strong>全错了</strong>。这篇就是这个错误直觉是怎么被一步步用日志打脸的过程。</p>
-<h2 id="2-排查方法论sre-分层排除法">2. 排查方法论:SRE 分层排除法<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#2-排查方法论sre-分层排除法" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<h2 id="2排查方法论sre分层排除法">2. 排查方法论:SRE 分层排除法</h2>
 <p>事后回看,这次能用 1 小时内锁定根因,靠的不是经验,是<strong>一套固定的分层排除逻辑</strong>。把它写下来当作以后所有 Windows 神秘卡顿的 SOP:</p>
-<pre><code>┌─────────────────────────────────────────┐
-│  L0  资源快照:CPU / 内存 / 磁盘 / 网络  │ ← 看是不是单纯资源耗尽
-├─────────────────────────────────────────┤
-│  L1  进程画像:谁在吃?签名是否合法?      │ ← 找嫌疑犯
-├─────────────────────────────────────────┤
-│  L2  持久化+网络:启动项/计划任务/外联   │ ← 排除恶意软件
-├─────────────────────────────────────────┤
-│  L3  事件日志:系统/应用/WMI/Defender    │ ← 还原时间线
-├─────────────────────────────────────────┤
-│  L4  对症日志:DPC 延迟 / WMI / 特定服务 │ ← 精准命中
-└─────────────────────────────────────────┘
-</code></pre>
-<p><strong>关键原则</strong>:每一层都必须有<strong>正面证据或反面证据</strong>才能进下一层,不许靠”我觉得”。这次就是在 L0/L1 跑偏了(UU 远程的虚拟输入驱动看着太像嫌疑犯了),幸亏 L3 的日志不撒谎。</p>
-<h2 id="3-时间线复盘用日志还原的真相">3. 时间线复盘(用日志还原的真相)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#3-时间线复盘用日志还原的真相" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+
+<div class="codeblock" data-lang="text" data-lines="11"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span>┌─────────────────────────────────────────┐</span></span>
+<span class="line"><span>│  L0  资源快照:CPU / 内存 / 磁盘 / 网络  │ ← 看是不是单纯资源耗尽</span></span>
+<span class="line"><span>├─────────────────────────────────────────┤</span></span>
+<span class="line"><span>│  L1  进程画像:谁在吃?签名是否合法?      │ ← 找嫌疑犯</span></span>
+<span class="line"><span>├─────────────────────────────────────────┤</span></span>
+<span class="line"><span>│  L2  持久化+网络:启动项/计划任务/外联   │ ← 排除恶意软件</span></span>
+<span class="line"><span>├─────────────────────────────────────────┤</span></span>
+<span class="line"><span>│  L3  事件日志:系统/应用/WMI/Defender    │ ← 还原时间线</span></span>
+<span class="line"><span>├─────────────────────────────────────────┤</span></span>
+<span class="line"><span>│  L4  对症日志:DPC 延迟 / WMI / 特定服务 │ ← 精准命中</span></span>
+<span class="line"><span>└─────────────────────────────────────────┘</span></span></code></pre><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
+<p><strong>关键原则</strong>:每一层都必须有<strong>正面证据或反面证据</strong>才能进下一层,不许靠"我觉得"。这次就是在 L0/L1 跑偏了(UU 远程的虚拟输入驱动看着太像嫌疑犯了),幸亏 L3 的日志不撒谎。</p>
+<h2 id="3时间线复盘用日志还原的真相">3. 时间线复盘(用日志还原的真相)</h2>
 <p>下面每一个时间点都对应可查证的 Windows 事件,不是我编的。</p>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<div class="table-container"><table><thead><tr><th>时间</th><th>现象</th><th>日志证据</th></tr></thead><tbody><tr><td>10:42</td><td>开机,正常登录</td><td>RDP LocalSessionManager Id=21/22/32/41/42</td></tr><tr><td>17:04</td><td>会话重初始化</td><td>Winlogon Id=1002(userinit 多次)</td></tr><tr><td>17:07–17:33</td><td>我在 WSL coding Wails</td><td>Application 日志 WSL Provider 23 条生命周期事件</td></tr><tr><td>17:10:44</td><td><code>DllHost.exe</code> 崩溃</td><td>Application Error Id=1000</td></tr><tr><td>18:00–18:59</td><td><strong>DoSvc 开始 WMI 重试循环</strong></td><td>WMI-Activity 5858 × <strong>528 次</strong></td></tr><tr><td>18:33–19:03</td><td>系统性能追踪被触发</td><td>Application-Experience Id=505</td></tr><tr><td>~18:50</td><td>Windows Search Indexer 44% CPU</td><td>实时计数器(事后采样)</td></tr><tr><td>~18:55</td><td>Tai.exe(时间追踪)9.85 MB/s 读盘</td><td>实时计数器(事后采样)</td></tr><tr><td><strong>19:04:55</strong></td><td><strong>Taskmgr.exe 挂掉</strong></td><td><strong>Application Hang Id=1002</strong></td></tr><tr><td>19:04:56</td><td>WER 触发</td><td>Windows Error Reporting Id=1001</td></tr><tr><td>19:00–19:21</td><td>DoSvc 继续重试</td><td>WMI-Activity 5858 × <strong>571 次</strong></td></tr></tbody></table></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>时间</th>
+<th>现象</th>
+<th>日志证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10:42</td>
+<td>开机,正常登录</td>
+<td>RDP LocalSessionManager Id=21/22/32/41/42</td>
+</tr>
+<tr>
+<td>17:04</td>
+<td>会话重初始化</td>
+<td>Winlogon Id=1002(userinit 多次)</td>
+</tr>
+<tr>
+<td>17:07–17:33</td>
+<td>我在 WSL coding Wails</td>
+<td>Application 日志 WSL Provider 23 条生命周期事件</td>
+</tr>
+<tr>
+<td>17:10:44</td>
+<td><code>DllHost.exe</code> 崩溃</td>
+<td>Application Error Id=1000</td>
+</tr>
+<tr>
+<td>18:00–18:59</td>
+<td><strong>DoSvc 开始 WMI 重试循环</strong></td>
+<td>WMI-Activity 5858 × <strong>528 次</strong></td>
+</tr>
+<tr>
+<td>18:33–19:03</td>
+<td>系统性能追踪被触发</td>
+<td>Application-Experience Id=505</td>
+</tr>
+<tr>
+<td>~18:50</td>
+<td>Windows Search Indexer 44% CPU</td>
+<td>实时计数器(事后采样)</td>
+</tr>
+<tr>
+<td>~18:55</td>
+<td>Tai.exe(时间追踪)9.85 MB/s 读盘</td>
+<td>实时计数器(事后采样)</td>
+</tr>
+<tr>
+<td><strong>19:04:55</strong></td>
+<td><strong>Taskmgr.exe 挂掉</strong></td>
+<td><strong>Application Hang Id=1002</strong></td>
+</tr>
+<tr>
+<td>19:04:56</td>
+<td>WER 触发</td>
+<td>Windows Error Reporting Id=1001</td>
+</tr>
+<tr>
+<td>19:00–19:21</td>
+<td>DoSvc 继续重试</td>
+<td>WMI-Activity 5858 × <strong>571 次</strong></td>
+</tr>
+</tbody>
+</table></div>
 <p><strong>单日累计:WMI 5858 错误 1099 次,平均每 6-7 秒一次。</strong></p>
-<p>这就是事故的全貌。注意 Taskmgr 自己挂掉这件事——<strong>任务管理器列进程也走 WMI</strong>,WMI 一卡它就跟着卡。这条证据非常硬,因为它排除了”是不是我主观感觉卡”的可能。</p>
-<h2 id="4-一步步怎么定位的心路历程">4. 一步步怎么定位的(心路历程)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#4-一步步怎么定位的心路历程" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
-<h3 id="41-第一次跑偏网易-uu-远程的-gvinput-驱动">4.1 第一次跑偏:网易 UU 远程的 gvinput 驱动<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#41-第一次跑偏网易-uu-远程的-gvinput-驱动" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<p>这就是事故的全貌。注意 Taskmgr 自己挂掉这件事——<strong>任务管理器列进程也走 WMI</strong>,WMI 一卡它就跟着卡。这条证据非常硬,因为它排除了"是不是我主观感觉卡"的可能。</p>
+<h2 id="4一步步怎么定位的心路历程">4. 一步步怎么定位的(心路历程)</h2>
+<h3 id="41第一次跑偏网易uu远程的gvinput驱动">4.1 第一次跑偏:网易 UU 远程的 gvinput 驱动</h3>
 <p>最初看设备管理器时,发现了一组非常可疑的设备:</p>
-<pre><code>HIDClass  gvinput Device              netease   ROOT\HIDCLASS\0000
-Mouse     HID-compliant mouse         netease   HID\GVINPUT&amp;COL01...
-Keyboard  HID Keyboard Device         Microsoft HID\GVINPUT&amp;COL03...
-</code></pre>
-<p>网易装的<strong>虚拟 HID 驱动</strong>,同时创建了虚拟鼠标和虚拟键盘,能往系统输入队列注入事件。这玩意太符合”光标打架”的症状了——虚拟鼠标和物理鼠标抢着发事件,光标当然打架。</p>
-<p>我一度写了一篇小作文把 UU 远程钉死了。<strong>但用户一句话点醒了我</strong>:“我装着但没用它,它总不能无缘无故启动服务夺舍我吧?”</p>
+
+<div class="codeblock" data-lang="text" data-lines="3"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span>HIDClass  gvinput Device              netease   ROOT\HIDCLASS\0000</span></span>
+<span class="line"><span>Mouse     HID-compliant mouse         netease   HID\GVINPUT&#x26;COL01...</span></span>
+<span class="line"><span>Keyboard  HID Keyboard Device         Microsoft HID\GVINPUT&#x26;COL03...</span></span></code></pre><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
+<p>网易装的<strong>虚拟 HID 驱动</strong>,同时创建了虚拟鼠标和虚拟键盘,能往系统输入队列注入事件。这玩意太符合"光标打架"的症状了——虚拟鼠标和物理鼠标抢着发事件,光标当然打架。</p>
+<p>我一度写了一篇小作文把 UU 远程钉死了。<strong>但用户一句话点醒了我</strong>:"我装着但没用它,它总不能无缘无故启动服务夺舍我吧?"</p>
 <p>——这话非常合理。一个不在用的串流软件,凭什么注入输入?**直觉必须有证据支持。**于是我翻了 GameViewer 的日志目录:</p>
-<figure data-rehype-pretty-code-figure><pre tabindex="0" data-language="powershell" data-theme="github-light github-dark"><code data-language="powershell" data-theme="github-light github-dark" style="display:grid;"><span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Get-ChildItem</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> 'E:\mumu\GameViewer\bin'</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Filter </span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'*.log'</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Recurse</span></span></code></pre></figure>
+
+<div class="codeblock" data-lang="powershell" data-lines="1"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Get-ChildItem</span><span style="color:#176853;--shiki-dark:#87D6BE"> 'E:\mumu\GameViewer\bin'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Filter </span><span style="color:#176853;--shiki-dark:#87D6BE">'*.log'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Recurse</span></span></code></pre><span class="code-lang">powershell</span><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
 <p>结果:<strong>自 2026/6/18 安装以来,零日志写入</strong>。<code>txt\</code> 目录里只有 6/18 安装时的默认配置 JSON。也就是说 UU 远程从安装那天起就没活动过一次。<strong>嫌疑洗清</strong>。</p>
-<p>这次跑偏的教训:<strong>“能做”和”正在做”是两回事</strong>。驱动有能力注入输入,不代表它真的注入了。日志是唯一的裁判。</p>
-<h3 id="42-系统日志干净的诡异">4.2 系统日志干净的诡异<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#42-系统日志干净的诡异" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<p>这次跑偏的教训:<strong>"能做"和"正在做"是两回事</strong>。驱动有能力注入输入,不代表它真的注入了。日志是唯一的裁判。</p>
+<h3 id="42系统日志干净的诡异">4.2 系统日志干净的诡异</h3>
 <p>转去查 System 日志时,得到了一个反直觉的结果:<strong>System 日志异常干净</strong>。</p>
-<figure data-rehype-pretty-code-figure><pre tabindex="0" data-language="powershell" data-theme="github-light github-dark"><code data-language="powershell" data-theme="github-light github-dark" style="display:grid;"><span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Get-WinEvent</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">FilterHashtable </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">@</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{LogName</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'System'</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">; StartTime</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">(</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Get-Date</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">).AddHours(</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">-5</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">)}</span></span>
-<span data-line><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Group-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> { </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.ProviderName </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">+</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> ' / Id='</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> +</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> $_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.Id }</span></span>
-<span data-line><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Sort-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> Count </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Descending</span></span></code></pre></figure>
+
+<div class="codeblock" data-lang="powershell" data-lines="3"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Get-WinEvent</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">FilterHashtable </span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">@</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">{</span><span style="color:#262933;--shiki-dark:#ECEEF4">LogName</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">=</span><span style="color:#176853;--shiki-dark:#87D6BE">'System'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">;</span><span style="color:#262933;--shiki-dark:#ECEEF4"> StartTime</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">=(</span><span style="color:#244B8C;--shiki-dark:#ADC6FF">Get-Date</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span><span style="color:#181A20;--shiki-dark:#ECEEF4">.AddHours</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">(</span><span style="color:#8A5312;--shiki-dark:#F2C585">-5</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)}</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Group-Object</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> {</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.ProviderName</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> +</span><span style="color:#176853;--shiki-dark:#87D6BE"> ' / Id='</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> +</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.Id</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> }</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Sort-Object</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> Count </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">-</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Descending</span></span></code></pre><span class="code-lang">powershell</span><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
 <p>5 小时窗口里只有十来条事件,全是 Hyper-V VmSwitch(WSL 网络用的)和 BTHUSB(蓝牙)。<strong>没有 GPU TDR(4101)、没有服务崩溃(7031/7034)、没有磁盘错误(7/11/51)、没有 Kernel-Power 异常</strong>。</p>
 <p>这意味着:<strong>事故不是驱动级、硬件级、内核级的</strong>,而是用户态问题。范围一下子缩小了一半。</p>
-<h3 id="43-wmi-5858-风暴浮出水面">4.3 WMI 5858 风暴浮出水面<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#43-wmi-5858-风暴浮出水面" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<h3 id="43wmi5858风暴浮出水面">4.3 WMI 5858 风暴浮出水面</h3>
 <p>真正的突破口在 <code>Microsoft-Windows-WMI-Activity/Operational</code> 这个日志:</p>
-<figure data-rehype-pretty-code-figure><pre tabindex="0" data-language="powershell" data-theme="github-light github-dark"><code data-language="powershell" data-theme="github-light github-dark" style="display:grid;"><span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Get-WinEvent</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">LogName </span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'Microsoft-Windows-WMI-Activity/Operational'</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">MaxEvents </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">5000</span></span>
-<span data-line><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Where-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> Id </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-eq</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> 5858</span></span>
-<span data-line><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Group-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> { </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.TimeCreated.Date.ToString(</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'MM-dd'</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">) }</span></span></code></pre></figure>
+
+<div class="codeblock" data-lang="powershell" data-lines="3"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Get-WinEvent</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">LogName </span><span style="color:#176853;--shiki-dark:#87D6BE">'Microsoft-Windows-WMI-Activity/Operational'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">MaxEvents </span><span style="color:#8A5312;--shiki-dark:#F2C585">5000</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Where-Object</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> Id </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">-eq</span><span style="color:#8A5312;--shiki-dark:#F2C585"> 5858</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Group-Object</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> {</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.TimeCreated.Date.ToString</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">(</span><span style="color:#176853;--shiki-dark:#87D6BE">'MM-dd'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> }</span></span></code></pre><span class="code-lang">powershell</span><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
 <p>输出:</p>
-<pre><code>Name     Count
-----     -----
-07-04    1099
-</code></pre>
+
+<div class="codeblock" data-lang="text" data-lines="3"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span>Name     Count</span></span>
+<span class="line"><span>----     -----</span></span>
+<span class="line"><span>07-04    1099</span></span></code></pre><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
 <p><strong>单日 1099 次 WMI 查询失败</strong>。按小时拆:</p>
-<pre><code>Name(小时)  Count
-----------  -----
-18          528
-19          571
-</code></pre>
+
+<div class="codeblock" data-lang="text" data-lines="4"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span>Name(小时)  Count</span></span>
+<span class="line"><span>----------  -----</span></span>
+<span class="line"><span>18          528</span></span>
+<span class="line"><span>19          571</span></span></code></pre><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
 <p>完全覆盖事故时段。看具体错误内容:</p>
-<pre><code>ClientProcessId = 36284
-操作 = Start IWbemServices::ExecQuery -
-        ROOT\StandardCimv2 :
-        SELECT * FROM MSFT_NetAdapterStatisticsSettingData WHERE Name = 'WLAN'
-ResultCode = 0x80041032
-</code></pre>
+
+<div class="codeblock" data-lang="text" data-lines="5"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span>ClientProcessId = 36284</span></span>
+<span class="line"><span>操作 = Start IWbemServices::ExecQuery -</span></span>
+<span class="line"><span>        ROOT\StandardCimv2 :</span></span>
+<span class="line"><span>        SELECT * FROM MSFT_NetAdapterStatisticsSettingData WHERE Name = 'WLAN'</span></span>
+<span class="line"><span>ResultCode = 0x80041032</span></span></code></pre><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
 <p><code>0x80041032</code> = WMI Provider 加载/执行失败。某个进程在反复查 WLAN 网卡的统计数据,每次都失败,失败后立刻重试——一个<strong>紧凑的死循环</strong>。</p>
-<h3 id="44-拆穿-svchost-的马甲是-dosvc">4.4 拆穿 svchost 的马甲:是 DoSvc<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#44-拆穿-svchost-的马甲是-dosvc" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<h3 id="44拆穿svchost的马甲是dosvc">4.4 拆穿 svchost 的马甲:是 DoSvc</h3>
 <p><code>ClientProcessId = 36284</code> 是个 <code>svchost.exe</code>,Windows 用 svchost 把一堆服务塞进同一个进程,光看进程名分不出真凶。拆解办法:</p>
-<figure data-rehype-pretty-code-figure><pre tabindex="0" data-language="powershell" data-theme="github-light github-dark"><code data-language="powershell" data-theme="github-light github-dark" style="display:grid;"><span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Get-CimInstance</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> Win32_Service </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Where-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> { </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.ProcessId </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-eq</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> 36284</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> }</span></span></code></pre></figure>
+
+<div class="codeblock" data-lang="powershell" data-lines="1"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Get-CimInstance</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> Win32_Service </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Where-Object</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> {</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.ProcessId</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -eq</span><span style="color:#8A5312;--shiki-dark:#F2C585"> 36284</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> }</span></span></code></pre><span class="code-lang">powershell</span><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
 <p>结果:</p>
-<pre><code>Name        : DoSvc
-DisplayName : Delivery Optimization
-State       : Running
-StartName   : NT Authority\NetworkService
-PathName    : C:\WINDOWS\System32\svchost.exe -k NetworkService -p
-</code></pre>
-<p><strong><code>DoSvc</code> 就是 Windows 的”传递优化”服务</strong>(Delivery Optimization)。它是 Windows 10/11 里负责 P2P 分发 Windows Update 和 Microsoft Store 应用更新的组件,为了优化 P2P 传输,会<strong>周期性轮询网卡吞吐量</strong>——这次轮询的是 WLAN 适配器的 <code>MSFT_NetAdapterStatisticsSettingData</code>。</p>
+
+<div class="codeblock" data-lang="text" data-lines="5"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span>Name        : DoSvc</span></span>
+<span class="line"><span>DisplayName : Delivery Optimization</span></span>
+<span class="line"><span>State       : Running</span></span>
+<span class="line"><span>StartName   : NT Authority\NetworkService</span></span>
+<span class="line"><span>PathName    : C:\WINDOWS\System32\svchost.exe -k NetworkService -p</span></span></code></pre><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
+<p><strong><code>DoSvc</code> 就是 Windows 的"传递优化"服务</strong>(Delivery Optimization)。它是 Windows 10/11 里负责 P2P 分发 Windows Update 和 Microsoft Store 应用更新的组件,为了优化 P2P 传输,会<strong>周期性轮询网卡吞吐量</strong>——这次轮询的是 WLAN 适配器的 <code>MSFT_NetAdapterStatisticsSettingData</code>。</p>
 <p>但 WMI 网络适配器 provider 在某种条件下会持续返回 <code>0x80041032</code>(常见于网络适配器状态切换、Hyper-V vSwitch 抢占、或 provider 自身 bug)。DoSvc 的重试逻辑<strong>没有指数退避,没有上限,失败就立刻重试</strong>,于是陷入死循环。</p>
-<h3 id="45-为什么症状这么诡异三个症状的解释">4.5 为什么症状这么诡异?——三个症状的解释<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#45-为什么症状这么诡异三个症状的解释" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
+<h3 id="45为什么症状这么诡异三个症状的解释">4.5 为什么症状这么诡异?——三个症状的解释</h3>
 <p>锁定了根因,还要解释清症状,否则不算闭环。</p>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<div class="table-container"><table><thead><tr><th>症状</th><th>解释</th></tr></thead><tbody><tr><td><strong>光标和鼠标打架</strong></td><td>实际上是 <strong>dwm(桌面窗口管理器)被饿死丢帧</strong>。光标由 dwm 渲染,当 svchost 抢占 CPU + Memory Compression 进程占 1.2GB 压缩内存时,dwm 帧率不稳,光标视觉上跳跃/瞬移,看起来像”和鼠标对抗”。<strong>不是真的有第二个输入源抢</strong></td></tr><tr><td><strong>键盘输入迟钝</strong></td><td>svchost 周期性占用 CPU + WMI 队列阻塞,输入事件被排队</td></tr><tr><td><strong>前台程序仍正常运行</strong></td><td>DoSvc 跑在 <code>NetworkService</code> 账户,通过 svchost 间接影响系统,不直接杀用户进程</td></tr><tr><td><strong>Taskmgr 自己挂了</strong></td><td>任务管理器枚举进程<strong>也走 WMI</strong>,WMI 一卡它跟着卡</td></tr></tbody></table></div>
-<p>一句话:<strong>这是用户态 WMI 风暴 + 高内存基线共同把 dwm 推过临界点,导致的”输入子系统饥饿”</strong>。和木马、和 UU 远程、和我 coding 的 Wails 程序,通通无关。</p>
-<h2 id="5-神助攻清单根因之外加重因素">5. 神助攻清单(根因之外加重因素)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#5-神助攻清单根因之外加重因素" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>症状</th>
+<th>解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>光标和鼠标打架</strong></td>
+<td>实际上是 <strong>dwm(桌面窗口管理器)被饿死丢帧</strong>。光标由 dwm 渲染,当 svchost 抢占 CPU + Memory Compression 进程占 1.2GB 压缩内存时,dwm 帧率不稳,光标视觉上跳跃/瞬移,看起来像"和鼠标对抗"。<strong>不是真的有第二个输入源抢</strong></td>
+</tr>
+<tr>
+<td><strong>键盘输入迟钝</strong></td>
+<td>svchost 周期性占用 CPU + WMI 队列阻塞,输入事件被排队</td>
+</tr>
+<tr>
+<td><strong>前台程序仍正常运行</strong></td>
+<td>DoSvc 跑在 <code>NetworkService</code> 账户,通过 svchost 间接影响系统,不直接杀用户进程</td>
+</tr>
+<tr>
+<td><strong>Taskmgr 自己挂了</strong></td>
+<td>任务管理器枚举进程<strong>也走 WMI</strong>,WMI 一卡它跟着卡</td>
+</tr>
+</tbody>
+</table></div>
+<p>一句话:<strong>这是用户态 WMI 风暴 + 高内存基线共同把 dwm 推过临界点,导致的"输入子系统饥饿"</strong>。和木马、和 UU 远程、和我 coding 的 Wails 程序,通通无关。</p>
+<h2 id="5神助攻清单根因之外加重因素">5. 神助攻清单(根因之外加重因素)</h2>
 <p>光有 DoSvc 一个嫌疑犯通常不会让机器瘫成这样。这次是<strong>多重压力凑齐了</strong>才爆的:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>加重因素</th>
+<th>实测数据</th>
+<th>影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>DoSvc WMI 死循环</strong></td>
+<td>1099 次/天</td>
+<td>主因,持续 CPU 占用</td>
+</tr>
+<tr>
+<td><strong>WSL vmmemWSL</strong></td>
+<td>Private Memory 5.8GB</td>
+<td>推高基线内存压力</td>
+</tr>
+<tr>
+<td><strong>总内存 Commit</strong></td>
+<td>41.7GB / 47.7GB(85%)</td>
+<td>接近临界点</td>
+</tr>
+<tr>
+<td><strong>Memory Compression 进程</strong></td>
+<td>1.2GB</td>
+<td>系统已经在压内存</td>
+</tr>
+<tr>
+<td><strong>Windows Search Indexer</strong></td>
+<td>44% CPU</td>
+<td>神助攻 1</td>
+</tr>
+<tr>
+<td><strong>Tai.exe(时间追踪)</strong></td>
+<td>9.85 MB/s 读盘</td>
+<td>神助攻 2</td>
+</tr>
+<tr>
+<td><strong>dwm</strong></td>
+<td>Private 978MB</td>
+<td>合成器本身在边缘</td>
+</tr>
+</tbody>
+</table></div>
+<p>SRE 视角看:这是典型的<strong>多因素叠加触发的"雪崩阈值"</strong>。任何单个因素都不致命,但凑齐了就把系统推过崩溃点。<strong>根因(DoSvc)是触发器,其它是 fuel</strong>。</p>
+<h2 id="6处置与根治">6. 处置与根治</h2>
+<h3 id="61立即止血">6.1 立即止血</h3>
 
+<div class="codeblock" data-lang="powershell" data-lines="4"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span style="color:#5B606E;--shiki-light-font-style:italic;--shiki-dark:#8E95A6;--shiki-dark-font-style:italic"># 管理员 PowerShell,任选其一</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Restart-Service</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Name DoSvc </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">-</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Force     </span><span style="color:#5B606E;--shiki-light-font-style:italic;--shiki-dark:#8E95A6;--shiki-dark-font-style:italic"># 方案 A:重启服务(最轻)</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Stop-Service</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Name DoSvc </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">-</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Force        </span><span style="color:#5B606E;--shiki-light-font-style:italic;--shiki-dark:#8E95A6;--shiki-dark-font-style:italic"># 方案 B:停掉,设手动</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Set-Service</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Name DoSvc </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">-</span><span style="color:#181A20;--shiki-dark:#ECEEF4">StartupType Manual</span></span></code></pre><span class="code-lang">powershell</span><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
+<h3 id="62根治防止复发">6.2 根治(防止复发)</h3>
+<p>打开 <strong>设置 → Windows Update → 高级选项 → 传递优化</strong>,把**"允许从其他电脑下载"**关掉。这样 DoSvc 就不会做 P2P 上传,也就不会去轮询 WLAN 统计。</p>
+<h3 id="63卸掉fuel">6.3 卸掉 fuel</h3>
 
+<div class="codeblock" data-lang="powershell" data-lines="2"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span style="color:#5B606E;--shiki-light-font-style:italic;--shiki-dark:#8E95A6;--shiki-dark-font-style:italic"># 暂停 Windows Search 索引</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Stop-Service</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> WSearch </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">-</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Force</span></span></code></pre><span class="code-lang">powershell</span><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
+<p>WSL 内存上限,编辑 <code>C:\Users\&lt;你&gt;\.wslconfig</code>:</p>
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<div class="table-container"><table><thead><tr><th>加重因素</th><th>实测数据</th><th>影响</th></tr></thead><tbody><tr><td><strong>DoSvc WMI 死循环</strong></td><td>1099 次/天</td><td>主因,持续 CPU 占用</td></tr><tr><td><strong>WSL vmmemWSL</strong></td><td>Private Memory 5.8GB</td><td>推高基线内存压力</td></tr><tr><td><strong>总内存 Commit</strong></td><td>41.7GB / 47.7GB(85%)</td><td>接近临界点</td></tr><tr><td><strong>Memory Compression 进程</strong></td><td>1.2GB</td><td>系统已经在压内存</td></tr><tr><td><strong>Windows Search Indexer</strong></td><td>44% CPU</td><td>神助攻 1</td></tr><tr><td><strong>Tai.exe(时间追踪)</strong></td><td>9.85 MB/s 读盘</td><td>神助攻 2</td></tr><tr><td><strong>dwm</strong></td><td>Private 978MB</td><td>合成器本身在边缘</td></tr></tbody></table></div>
-<p>SRE 视角看:这是典型的<strong>多因素叠加触发的”雪崩阈值”</strong>。任何单个因素都不致命,但凑齐了就把系统推过崩溃点。<strong>根因(DoSvc)是触发器,其它是 fuel</strong>。</p>
-<h2 id="6-处置与根治">6. 处置与根治<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#6-处置与根治" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
-<h3 id="61-立即止血">6.1 立即止血<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#61-立即止血" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
-<figure data-rehype-pretty-code-figure><pre tabindex="0" data-language="powershell" data-theme="github-light github-dark"><code data-language="powershell" data-theme="github-light github-dark" style="display:grid;"><span data-line><span style="--shiki-light:#6A737D;--shiki-dark:#6A737D;"># 管理员 PowerShell,任选其一</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Restart-Service</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Name DoSvc </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Force     </span><span style="--shiki-light:#6A737D;--shiki-dark:#6A737D;"># 方案 A:重启服务(最轻)</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Stop-Service</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Name DoSvc </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Force        </span><span style="--shiki-light:#6A737D;--shiki-dark:#6A737D;"># 方案 B:停掉,设手动</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Set-Service</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Name DoSvc </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">StartupType Manual</span></span></code></pre></figure>
-<h3 id="62-根治防止复发">6.2 根治(防止复发)<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#62-根治防止复发" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
-<p>打开 <strong>设置 → Windows Update → 高级选项 → 传递优化</strong>,把**“允许从其他电脑下载”**关掉。这样 DoSvc 就不会做 P2P 上传,也就不会去轮询 WLAN 统计。</p>
-<h3 id="63-卸掉-fuel">6.3 卸掉 fuel<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#63-卸掉-fuel" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h3>
-<figure data-rehype-pretty-code-figure><pre tabindex="0" data-language="powershell" data-theme="github-light github-dark"><code data-language="powershell" data-theme="github-light github-dark" style="display:grid;"><span data-line><span style="--shiki-light:#6A737D;--shiki-dark:#6A737D;"># 暂停 Windows Search 索引</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Stop-Service</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> WSearch </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Force</span></span></code></pre></figure>
-<p>WSL 内存上限,编辑 <code>C:\Users\&lt;你>\.wslconfig</code>:</p>
-<figure data-rehype-pretty-code-figure><pre tabindex="0" data-language="ini" data-theme="github-light github-dark"><code data-language="ini" data-theme="github-light github-dark" style="display:grid;"><span data-line><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0;">[wsl2]</span></span>
-<span data-line><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">memory</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">=6GB</span></span>
-<span data-line><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">swap</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">=2GB</span></span></code></pre></figure>
+<div class="codeblock" data-lang="ini" data-lines="3"><pre class="code code-plain"><code>[wsl2]
+memory=6GB
+swap=2GB</code></pre><span class="code-lang">ini</span><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
 <p>然后 <code>wsl --shutdown</code> 重启。Linux 内核默认会无限制吃内存做 page cache,在 24GB 的机器上必须强制限。</p>
-<h2 id="7-复用windows-神秘卡顿排查脚本">7. 复用:Windows 神秘卡顿排查脚本<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#7-复用windows-神秘卡顿排查脚本" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<h2 id="7复用windows神秘卡顿排查脚本">7. 复用:Windows 神秘卡顿排查脚本</h2>
 <p>把这次用到的命令打包成一个一键脚本,下次再遇到神秘卡顿直接跑:</p>
-<figure data-rehype-pretty-code-figure><pre tabindex="0" data-language="powershell" data-theme="github-light github-dark"><code data-language="powershell" data-theme="github-light github-dark" style="display:grid;"><span data-line><span style="--shiki-light:#6A737D;--shiki-dark:#6A737D;"># win-lag-triage.ps1 - Windows 神秘卡顿快速排查</span></span>
-<span data-line><span style="--shiki-light:#6A737D;--shiki-dark:#6A737D;"># 用法: 管理员 PowerShell 里运行 .\win-lag-triage.ps1</span></span>
-<span data-line> </span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">$window </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> (</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Get-Date</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">).AddHours(</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">-3</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">)</span></span>
-<span data-line> </span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Write-Host</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> &quot;</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">`n</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">=== [1/6] 资源快照 ===&quot;</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">ForegroundColor Cyan</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">$os </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Get-CimInstance</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> Win32_OperatingSystem</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">[</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">PSCustomObject</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">]</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">@</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">  MemUsedPct  </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> [</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">math</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">]::Round(($os.TotalVisibleMemorySize </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> $os.FreePhysicalMemory)</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">/</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">$os.TotalVisibleMemorySize</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">*</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">100</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">1</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">)</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">  CommitFree  </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> [</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">math</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">]::Round($os.FreeVirtualMemory</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">/</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">1</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">MB,</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">1</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">).ToString() </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">+</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> ' GB'</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">  ProcCount   </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> $os.NumberOfProcesses</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">  UptimeHours </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> [</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">math</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">]::Round(((</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Get-Date</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">) </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> $os.LastBootUpTime).TotalHours</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">1</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">)</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">} </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Format-List</span></span>
-<span data-line> </span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Write-Host</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> &quot;</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">`n</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">=== [2/6] Top 10 CPU 进程 ===&quot;</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">ForegroundColor Cyan</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Get-Process</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> |</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Sort-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> CPU </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Descending </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Select-Object</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">First </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">10</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> `</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">  Name</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> Id</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> @</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{N</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'CPU_s'</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">;E</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{[</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">math</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">]::Round(</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.CPU</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">1</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">)}}</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> @</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{N</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'Mem_MB'</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">;E</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{[</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">math</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">]::Round(</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.WorkingSet64</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">/</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">1</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">MB,</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">1</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">)}} </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">  Format-Table</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">AutoSize</span></span>
-<span data-line> </span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Write-Host</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> &quot;</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">`n</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">=== [3/6] Top 10 内存进程 ===&quot;</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">ForegroundColor Cyan</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Get-Process</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> |</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Sort-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> WorkingSet64 </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Descending </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Select-Object</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">First </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">10</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> `</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">  Name</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> Id</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> @</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{N</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'Mem_MB'</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">;E</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{[</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">math</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">]::Round(</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.WorkingSet64</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">/</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">1</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">MB,</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">1</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">)}}</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> Path </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">  Format-Table</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">AutoSize</span></span>
-<span data-line> </span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Write-Host</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> &quot;</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">`n</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">=== [4/6] WMI 错误统计(最近 3 小时) ===&quot;</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">ForegroundColor Cyan</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Get-WinEvent</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">LogName </span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'Microsoft-Windows-WMI-Activity/Operational'</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">MaxEvents </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">5000</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">ErrorAction SilentlyContinue </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">  Where-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> { </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.Id </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-eq</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> 5858</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -and</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> $_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.TimeCreated </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-gt</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> $window } </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">  ForEach-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> {</span></span>
-<span data-line><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">    if</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> (</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.Message </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-match</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> 'ClientProcessId\s*=\s*(\d+)'</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">) { $pid_ </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> $matches</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">[</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">1</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">] }</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">    [</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">PSCustomObject</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">]</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">@</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{ Time </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> $_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.TimeCreated; PID </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> $pid_ }</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">  } </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">  Group-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> PID </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">  Sort-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> Count </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Descending </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">  ForEach-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> {</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">    $svc </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Get-CimInstance</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> Win32_Service </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Where-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> ProcessId </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-eq</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> $_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.Name</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">    [</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">PSCustomObject</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">]</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">@</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{ Count </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> $_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.Count; PID </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> $_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.Name; Service </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> ($svc.Name </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-join</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> ','</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">) }</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">  } </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Format-Table</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">AutoSize</span></span>
-<span data-line> </span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Write-Host</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> &quot;</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">`n</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">=== [5/6] System/Application 关键事件 ===&quot;</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">ForegroundColor Cyan</span></span>
-<span data-line><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">foreach</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> ($log </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">in</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> 'System'</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'Application'</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">) {</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">  Get-WinEvent</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">FilterHashtable </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">@</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{LogName</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">$log; StartTime</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">$window} </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">ErrorAction SilentlyContinue </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">    Where-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> { </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.LevelDisplayName </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-in</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> '错误'</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'警告'</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'Error'</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'Warning'</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'严重'</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -or</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> $_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.Id </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-in</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> 1002</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">1000</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">7031</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">7034</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">4101</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> } </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">    Select-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> TimeCreated</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> LogName</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> Id</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> ProviderName</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">,</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> @</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{N</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">'Msg'</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">;E</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{(</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.Message </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-split</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> &quot;</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">`r</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">?</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">`n</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">&quot;</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">)[</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">0</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">]}} </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">    Sort-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> TimeCreated</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">} </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Format-Table</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">AutoSize </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Wrap</span></span>
-<span data-line> </span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Write-Host</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> &quot;</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">`n</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">=== [6/6] 异常外联(排除内网/代理) ===&quot;</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">ForegroundColor Cyan</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">Get-NetTCPConnection</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">State Established </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">ErrorAction SilentlyContinue </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">  ForEach-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> {</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">    $p </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Get-Process</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">Id </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.OwningProcess </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">ErrorAction SilentlyContinue</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">    [</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">PSCustomObject</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">]</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">@</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">{ Remote</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">&quot;</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">$</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">(</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.RemoteAddress</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">)</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">:</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">$</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">(</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.RemotePort</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">)</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;">&quot;</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">; Proc</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">$p.Name; Path</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">=</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">$p.Path }</span></span>
-<span data-line><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">  } </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">  Where-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> { </span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">$_</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">.Remote </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">-notmatch</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF;"> '^(127\.|::1|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> } </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span></span>
-<span data-line><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;">  Sort-Object</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;"> Proc </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">|</span><span style="--shiki-light:#005CC5;--shiki-dark:#79B8FF;"> Format-Table</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;"> -</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">AutoSize</span></span></code></pre></figure>
-<h2 id="8-几条血泪教训">8. 几条血泪教训<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#8-几条血泪教训" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+
+<div class="codeblock" data-lang="powershell" data-lines="54"><pre class="shiki shiki-themes garden-light garden-dark" style="background-color:#F3EFE9;--shiki-dark-bg:#171A21;color:#181A20;--shiki-dark:#ECEEF4" tabindex="0"><code><span class="line"><span style="color:#5B606E;--shiki-light-font-style:italic;--shiki-dark:#8E95A6;--shiki-dark-font-style:italic"># win-lag-triage.ps1 - Windows 神秘卡顿快速排查</span></span>
+<span class="line"><span style="color:#5B606E;--shiki-light-font-style:italic;--shiki-dark:#8E95A6;--shiki-dark-font-style:italic"># 用法: 管理员 PowerShell 里运行 .\win-lag-triage.ps1</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">$</span><span style="color:#262933;--shiki-dark:#ECEEF4">window</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> =</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> (</span><span style="color:#244B8C;--shiki-dark:#ADC6FF">Get-Date</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span><span style="color:#181A20;--shiki-dark:#ECEEF4">.AddHours</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">(</span><span style="color:#8A5312;--shiki-dark:#F2C585">-3</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Write-Host</span><span style="color:#176853;--shiki-dark:#87D6BE"> "</span><span style="color:#8A5312;--shiki-dark:#F2C585">`n</span><span style="color:#176853;--shiki-dark:#87D6BE">=== [1/6] 资源快照 ==="</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">ForegroundColor Cyan</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">$</span><span style="color:#262933;--shiki-dark:#ECEEF4">os</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> =</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Get-CimInstance</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> Win32_OperatingSystem</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">[</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">PSCustomObject</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">]</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">@</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">{</span></span>
+<span class="line"><span style="color:#262933;--shiki-dark:#ECEEF4">  MemUsedPct</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">  =</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> [</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">math</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">]</span><span style="color:#181A20;--shiki-dark:#ECEEF4">::Round</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">(($</span><span style="color:#262933;--shiki-dark:#ECEEF4">os.TotalVisibleMemorySize</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#262933;--shiki-dark:#ECEEF4">os.FreePhysicalMemory</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)/$</span><span style="color:#262933;--shiki-dark:#ECEEF4">os.TotalVisibleMemorySize</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">*</span><span style="color:#8A5312;--shiki-dark:#F2C585">100</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#8A5312;--shiki-dark:#F2C585">1</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span></span>
+<span class="line"><span style="color:#262933;--shiki-dark:#ECEEF4">  CommitFree</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">  =</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> [</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">math</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">]</span><span style="color:#181A20;--shiki-dark:#ECEEF4">::Round</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">($</span><span style="color:#262933;--shiki-dark:#ECEEF4">os.FreeVirtualMemory</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">/</span><span style="color:#8A5312;--shiki-dark:#F2C585">1</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">MB</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#8A5312;--shiki-dark:#F2C585">1</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span><span style="color:#181A20;--shiki-dark:#ECEEF4">.ToString</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">()</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> +</span><span style="color:#176853;--shiki-dark:#87D6BE"> ' GB'</span></span>
+<span class="line"><span style="color:#262933;--shiki-dark:#ECEEF4">  ProcCount</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">   =</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#262933;--shiki-dark:#ECEEF4">os.NumberOfProcesses</span></span>
+<span class="line"><span style="color:#262933;--shiki-dark:#ECEEF4">  UptimeHours</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> =</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> [</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">math</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">]</span><span style="color:#181A20;--shiki-dark:#ECEEF4">::Round</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">(((</span><span style="color:#244B8C;--shiki-dark:#ADC6FF">Get-Date</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#262933;--shiki-dark:#ECEEF4">os.LastBootUpTime</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span><span style="color:#181A20;--shiki-dark:#ECEEF4">.TotalHours</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#8A5312;--shiki-dark:#F2C585">1</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">}</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> |</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Format-List</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Write-Host</span><span style="color:#176853;--shiki-dark:#87D6BE"> "</span><span style="color:#8A5312;--shiki-dark:#F2C585">`n</span><span style="color:#176853;--shiki-dark:#87D6BE">=== [2/6] Top 10 CPU 进程 ==="</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">ForegroundColor Cyan</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Get-Process</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> |</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Sort-Object</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> CPU </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">-</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Descending </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Select-Object</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">First </span><span style="color:#8A5312;--shiki-dark:#F2C585">10</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> `</span></span>
+<span class="line"><span style="color:#181A20;--shiki-dark:#ECEEF4">  Name</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> Id</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8"> @</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">{</span><span style="color:#262933;--shiki-dark:#ECEEF4">N</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">=</span><span style="color:#176853;--shiki-dark:#87D6BE">'CPU_s'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">;</span><span style="color:#262933;--shiki-dark:#ECEEF4">E</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">={[</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">math</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">]</span><span style="color:#181A20;--shiki-dark:#ECEEF4">::Round</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">($</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.CPU</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#8A5312;--shiki-dark:#F2C585">1</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)}},</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8"> @</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">{</span><span style="color:#262933;--shiki-dark:#ECEEF4">N</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">=</span><span style="color:#176853;--shiki-dark:#87D6BE">'Mem_MB'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">;</span><span style="color:#262933;--shiki-dark:#ECEEF4">E</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">={[</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">math</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">]</span><span style="color:#181A20;--shiki-dark:#ECEEF4">::Round</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">($</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.WorkingSet64</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">/</span><span style="color:#8A5312;--shiki-dark:#F2C585">1</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">MB</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#8A5312;--shiki-dark:#F2C585">1</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)}}</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> |</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">  Format-Table</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">AutoSize</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Write-Host</span><span style="color:#176853;--shiki-dark:#87D6BE"> "</span><span style="color:#8A5312;--shiki-dark:#F2C585">`n</span><span style="color:#176853;--shiki-dark:#87D6BE">=== [3/6] Top 10 内存进程 ==="</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">ForegroundColor Cyan</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Get-Process</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> |</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Sort-Object</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> WorkingSet64 </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">-</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Descending </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Select-Object</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">First </span><span style="color:#8A5312;--shiki-dark:#F2C585">10</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> `</span></span>
+<span class="line"><span style="color:#181A20;--shiki-dark:#ECEEF4">  Name</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> Id</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8"> @</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">{</span><span style="color:#262933;--shiki-dark:#ECEEF4">N</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">=</span><span style="color:#176853;--shiki-dark:#87D6BE">'Mem_MB'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">;</span><span style="color:#262933;--shiki-dark:#ECEEF4">E</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">={[</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">math</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">]</span><span style="color:#181A20;--shiki-dark:#ECEEF4">::Round</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">($</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.WorkingSet64</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">/</span><span style="color:#8A5312;--shiki-dark:#F2C585">1</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">MB</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#8A5312;--shiki-dark:#F2C585">1</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)}},</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> Path </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">  Format-Table</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">AutoSize</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Write-Host</span><span style="color:#176853;--shiki-dark:#87D6BE"> "</span><span style="color:#8A5312;--shiki-dark:#F2C585">`n</span><span style="color:#176853;--shiki-dark:#87D6BE">=== [4/6] WMI 错误统计(最近 3 小时) ==="</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">ForegroundColor Cyan</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Get-WinEvent</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">LogName </span><span style="color:#176853;--shiki-dark:#87D6BE">'Microsoft-Windows-WMI-Activity/Operational'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">MaxEvents </span><span style="color:#8A5312;--shiki-dark:#F2C585">5000</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">ErrorAction SilentlyContinue </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">  Where-Object</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> {</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.Id</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -eq</span><span style="color:#8A5312;--shiki-dark:#F2C585"> 5858</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -and</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.TimeCreated</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -gt</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#262933;--shiki-dark:#ECEEF4">window</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> }</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> |</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">  ForEach-Object</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> {</span></span>
+<span class="line"><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">    if</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> ($</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.Message</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -match</span><span style="color:#176853;--shiki-dark:#87D6BE"> 'ClientProcessId\s*=\s*(\d+)'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> {</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#262933;--shiki-dark:#ECEEF4">pid_</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> =</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">matches</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">[</span><span style="color:#8A5312;--shiki-dark:#F2C585">1</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">]</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> }</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">    [</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">PSCustomObject</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">]</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">@</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">{</span><span style="color:#262933;--shiki-dark:#ECEEF4"> Time</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> =</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.TimeCreated</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">;</span><span style="color:#262933;--shiki-dark:#ECEEF4"> PID</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> =</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#262933;--shiki-dark:#ECEEF4">pid_</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> }</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">  }</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> |</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">  Group-Object</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> PID </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">  Sort-Object</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> Count </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">-</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Descending </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">  ForEach-Object</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> {</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">    $</span><span style="color:#262933;--shiki-dark:#ECEEF4">svc</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> =</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Get-CimInstance</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> Win32_Service </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Where-Object</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> ProcessId </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">-eq</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.Name</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">    [</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">PSCustomObject</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">]</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">@</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">{</span><span style="color:#262933;--shiki-dark:#ECEEF4"> Count</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> =</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.Count</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">;</span><span style="color:#262933;--shiki-dark:#ECEEF4"> PID</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> =</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.Name</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">;</span><span style="color:#262933;--shiki-dark:#ECEEF4"> Service</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> =</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> ($</span><span style="color:#262933;--shiki-dark:#ECEEF4">svc.Name</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -join</span><span style="color:#176853;--shiki-dark:#87D6BE"> ','</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> }</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">  }</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> |</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Format-Table</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">AutoSize</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Write-Host</span><span style="color:#176853;--shiki-dark:#87D6BE"> "</span><span style="color:#8A5312;--shiki-dark:#F2C585">`n</span><span style="color:#176853;--shiki-dark:#87D6BE">=== [5/6] System/Application 关键事件 ==="</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">ForegroundColor Cyan</span></span>
+<span class="line"><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">foreach</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> ($</span><span style="color:#262933;--shiki-dark:#ECEEF4">log</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8"> in</span><span style="color:#176853;--shiki-dark:#87D6BE"> 'System'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#176853;--shiki-dark:#87D6BE">'Application'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> {</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">  Get-WinEvent</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">FilterHashtable </span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">@</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">{</span><span style="color:#262933;--shiki-dark:#ECEEF4">LogName</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">=$</span><span style="color:#262933;--shiki-dark:#ECEEF4">log</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">;</span><span style="color:#262933;--shiki-dark:#ECEEF4"> StartTime</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">=$</span><span style="color:#262933;--shiki-dark:#ECEEF4">window</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">}</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">ErrorAction SilentlyContinue </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">    Where-Object</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> {</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.LevelDisplayName</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -in</span><span style="color:#176853;--shiki-dark:#87D6BE"> '错误'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#176853;--shiki-dark:#87D6BE">'警告'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#176853;--shiki-dark:#87D6BE">'Error'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#176853;--shiki-dark:#87D6BE">'Warning'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#176853;--shiki-dark:#87D6BE">'严重'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -or</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.Id</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -in</span><span style="color:#8A5312;--shiki-dark:#F2C585"> 1002</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#8A5312;--shiki-dark:#F2C585">1000</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#8A5312;--shiki-dark:#F2C585">7031</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#8A5312;--shiki-dark:#F2C585">7034</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#8A5312;--shiki-dark:#F2C585">4101</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> }</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> |</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">    Select-Object</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> TimeCreated</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> LogName</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> Id</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> ProviderName</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">,</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8"> @</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">{</span><span style="color:#262933;--shiki-dark:#ECEEF4">N</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">=</span><span style="color:#176853;--shiki-dark:#87D6BE">'Msg'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">;</span><span style="color:#262933;--shiki-dark:#ECEEF4">E</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">={($</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.Message</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -split</span><span style="color:#176853;--shiki-dark:#87D6BE"> "</span><span style="color:#8A5312;--shiki-dark:#F2C585">`r</span><span style="color:#176853;--shiki-dark:#87D6BE">?</span><span style="color:#8A5312;--shiki-dark:#F2C585">`n</span><span style="color:#176853;--shiki-dark:#87D6BE">"</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)[</span><span style="color:#8A5312;--shiki-dark:#F2C585">0</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">]}}</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> |</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">    Sort-Object</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> TimeCreated</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">}</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> |</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Format-Table</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">AutoSize </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">-</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Wrap</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Write-Host</span><span style="color:#176853;--shiki-dark:#87D6BE"> "</span><span style="color:#8A5312;--shiki-dark:#F2C585">`n</span><span style="color:#176853;--shiki-dark:#87D6BE">=== [6/6] 异常外联(排除内网/代理) ==="</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">ForegroundColor Cyan</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">Get-NetTCPConnection</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">State Established </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">-</span><span style="color:#181A20;--shiki-dark:#ECEEF4">ErrorAction SilentlyContinue </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">  ForEach-Object</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> {</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">    $</span><span style="color:#262933;--shiki-dark:#ECEEF4">p</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> =</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Get-Process</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">Id </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">$</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.OwningProcess</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">ErrorAction SilentlyContinue</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">    [</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">PSCustomObject</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">]</span><span style="color:#9E2A4B;--shiki-dark:#F0A3B8">@</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">{</span><span style="color:#262933;--shiki-dark:#ECEEF4"> Remote</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">=</span><span style="color:#176853;--shiki-dark:#87D6BE">"</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">$($</span><span style="color:#176853;--shiki-dark:#87D6BE">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.RemoteAddress</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span><span style="color:#176853;--shiki-dark:#87D6BE">:</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">$($</span><span style="color:#176853;--shiki-dark:#87D6BE">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.RemotePort</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">)</span><span style="color:#176853;--shiki-dark:#87D6BE">"</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">;</span><span style="color:#262933;--shiki-dark:#ECEEF4"> Proc</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">=$</span><span style="color:#262933;--shiki-dark:#ECEEF4">p.Name</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">;</span><span style="color:#262933;--shiki-dark:#ECEEF4"> Path</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">=$</span><span style="color:#262933;--shiki-dark:#ECEEF4">p.Path</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> }</span></span>
+<span class="line"><span style="color:#4B4E59;--shiki-dark:#B8BDC9">  }</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> |</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">  Where-Object</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> {</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> $</span><span style="color:#181A20;--shiki-dark:#ECEEF4">_</span><span style="color:#262933;--shiki-dark:#ECEEF4">.Remote</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -notmatch</span><span style="color:#176853;--shiki-dark:#87D6BE"> '^(127\.|::1|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> }</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> |</span></span>
+<span class="line"><span style="color:#244B8C;--shiki-dark:#ADC6FF">  Sort-Object</span><span style="color:#181A20;--shiki-dark:#ECEEF4"> Proc </span><span style="color:#4B4E59;--shiki-dark:#B8BDC9">|</span><span style="color:#244B8C;--shiki-dark:#ADC6FF"> Format-Table</span><span style="color:#4B4E59;--shiki-dark:#B8BDC9"> -</span><span style="color:#181A20;--shiki-dark:#ECEEF4">AutoSize</span></span></code></pre><span class="code-lang">powershell</span><div class="code-actions"><button class="code-wrap" type="button" aria-pressed="false" aria-label="自动换行">换行</button><button class="code-copy" type="button" aria-label="复制代码">复制</button></div></div>
+<h2 id="8几条血泪教训">8. 几条血泪教训</h2>
 <ol>
 <li>
-<p><strong>直觉必须有证据背书</strong>。UU 远程的 gvinput 驱动看起来是完美嫌疑犯,但日志告诉我它从没活动过。在没有日志证据之前,所有”我觉得”都只是假设。</p>
+<p><strong>直觉必须有证据背书</strong>。UU 远程的 gvinput 驱动看起来是完美嫌疑犯,但日志告诉我它从没活动过。在没有日志证据之前,所有"我觉得"都只是假设。</p>
 </li>
 <li>
-<p><strong>System 日志干净本身就是信息</strong>。它直接排除了驱动/硬件/内核事故,把搜索范围缩到用户态。学会从”什么都没发生”里读出”哪些事一定没发生”。</p>
+<p><strong>System 日志干净本身就是信息</strong>。它直接排除了驱动/硬件/内核事故,把搜索范围缩到用户态。学会从"什么都没发生"里读出"哪些事一定没发生"。</p>
 </li>
 <li>
-<p><strong>svchost 不是单点信息</strong>。Windows 把几十个服务塞进 svchost,光看进程名毫无意义。<code>Get-CimInstance Win32_Service | Where ProcessId -eq &lt;PID></code> 才能扒掉它的马甲。</p>
+<p><strong>svchost 不是单点信息</strong>。Windows 把几十个服务塞进 svchost,光看进程名毫无意义。<code>Get-CimInstance Win32_Service | Where ProcessId -eq &lt;PID&gt;</code> 才能扒掉它的马甲。</p>
 </li>
 <li>
 <p><strong>Taskmgr 自己挂掉是硬证据</strong>。任务管理器走 WMI 枚举进程,WMI 一卡它跟着卡。这反过来证明 WMI 子系统确实出了问题,不是主观感觉。</p>
 </li>
 <li>
-<p><strong>应用层症状不一定有应用层根因</strong>。“光标打架”看起来像输入驱动问题,实际是 dwm 渲染丢帧;渲染丢帧看起来像 GPU 问题,实际是 CPU 被用户态服务抢占。<strong>症状在哪一层,根因不一定在哪一层</strong>。永远顺着日志走,不要顺着症状走。</p>
+<p><strong>应用层症状不一定有应用层根因</strong>。"光标打架"看起来像输入驱动问题,实际是 dwm 渲染丢帧;渲染丢帧看起来像 GPU 问题,实际是 CPU 被用户态服务抢占。<strong>症状在哪一层,根因不一定在哪一层</strong>。永远顺着日志走,不要顺着症状走。</p>
 </li>
 <li>
 <p><strong>多因素雪崩是 SRE 的常态</strong>。单看 DoSvc 一个 WMI 死循环其实不算大事,但叠加上 WSL 5.8GB、searchindexer 44%、Tai 9.85MB/s,就把 dwm 推过了临界点。复盘时<strong>既要找触发器,也要列清单 fuel</strong>。</p>
 </li>
 <li>
-<p><strong>最像木马的往往不是木马</strong>。这次 Defender 全阴、IoC 全无、网络全合法。中文用户的”银狐焦虑”是真实的,但<strong>绝大多数神秘卡顿都是 Windows 自己的 bug</strong>,先排除自家后院再怀疑外敌。</p>
+<p><strong>最像木马的往往不是木马</strong>。这次 Defender 全阴、IoC 全无、网络全合法。中文用户的"银狐焦虑"是真实的,但<strong>绝大多数神秘卡顿都是 Windows 自己的 bug</strong>,先排除自家后院再怀疑外敌。</p>
 </li>
 </ol>
-<h2 id="9-进一步阅读">9. 进一步阅读<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover="true" href="#9-进一步阅读" class="internal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2>
+<h2 id="9进一步阅读">9. 进一步阅读</h2>
 <ul>
 <li>WMI 5858 错误的官方解释:<code>WBEM_E_PROVIDER_FAILURE</code></li>
-<li>Delivery Optimization 的 P2P 机制:Microsoft Learn → “Delivery Optimization reference”</li>
+<li>Delivery Optimization 的 P2P 机制:Microsoft Learn → "Delivery Optimization reference"</li>
 <li>想要更精确的输入延迟证据,用 <strong>LatencyMon</strong>(免费)测 DPC/ISR,它能精确到哪个驱动的哪个函数在拖后腿</li>
 </ul>
-<hr/>
+<hr>
 <p><strong>复盘日期</strong>:2026-07-04
 <strong>根因</strong>:<code>DoSvc</code>(Delivery Optimization)对 <code>MSFT_NetAdapterStatisticsSettingData</code> 的 WMI 查询死循环
 <strong>触发条件</strong>:WMI 网络适配器 provider 异常 + DoSvc 无指数退避的重试逻辑
 <strong>止血</strong>:<code>Restart-Service DoSvc -Force</code>
-<strong>根治</strong>:设置里关闭”允许从其他电脑下载”</p></article><hr/><div class="page-footer"></div></div><div class="right sidebar"><div class="graph"><h3>关系图谱</h3><div class="graph-outer"><div class="graph-container" data-cfg="{&quot;drag&quot;:true,&quot;zoom&quot;:true,&quot;depth&quot;:1,&quot;scale&quot;:1.1,&quot;repelForce&quot;:0.5,&quot;centerForce&quot;:0.3,&quot;linkDistance&quot;:30,&quot;fontSize&quot;:0.6,&quot;opacityScale&quot;:1,&quot;showTags&quot;:true,&quot;removeTags&quot;:[],&quot;focusOnHover&quot;:false,&quot;enableRadial&quot;:false}"></div><button class="global-graph-icon" aria-label="Global Graph"><svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 55 55" fill="currentColor" xml:space="preserve"><path d="M49,0c-3.309,0-6,2.691-6,6c0,1.035,0.263,2.009,0.726,2.86l-9.829,9.829C32.542,17.634,30.846,17,29,17
-                s-3.542,0.634-4.898,1.688l-7.669-7.669C16.785,10.424,17,9.74,17,9c0-2.206-1.794-4-4-4S9,6.794,9,9s1.794,4,4,4
-                c0.74,0,1.424-0.215,2.019-0.567l7.669,7.669C21.634,21.458,21,23.154,21,25s0.634,3.542,1.688,4.897L10.024,42.562
-                C8.958,41.595,7.549,41,6,41c-3.309,0-6,2.691-6,6s2.691,6,6,6s6-2.691,6-6c0-1.035-0.263-2.009-0.726-2.86l12.829-12.829
-                c1.106,0.86,2.44,1.436,3.898,1.619v10.16c-2.833,0.478-5,2.942-5,5.91c0,3.309,2.691,6,6,6s6-2.691,6-6c0-2.967-2.167-5.431-5-5.91
-                v-10.16c1.458-0.183,2.792-0.759,3.898-1.619l7.669,7.669C41.215,39.576,41,40.26,41,41c0,2.206,1.794,4,4,4s4-1.794,4-4
-                s-1.794-4-4-4c-0.74,0-1.424,0.215-2.019,0.567l-7.669-7.669C36.366,28.542,37,26.846,37,25s-0.634-3.542-1.688-4.897l9.665-9.665
-                C46.042,11.405,47.451,12,49,12c3.309,0,6-2.691,6-6S52.309,0,49,0z M11,9c0-1.103,0.897-2,2-2s2,0.897,2,2s-0.897,2-2,2
-                S11,10.103,11,9z M6,51c-2.206,0-4-1.794-4-4s1.794-4,4-4s4,1.794,4,4S8.206,51,6,51z M33,49c0,2.206-1.794,4-4,4s-4-1.794-4-4
-                s1.794-4,4-4S33,46.794,33,49z M29,31c-3.309,0-6-2.691-6-6s2.691-6,6-6s6,2.691,6,6S32.309,31,29,31z M47,41c0,1.103-0.897,2-2,2
-                s-2-0.897-2-2s0.897-2,2-2S47,39.897,47,41z M49,10c-2.206,0-4-1.794-4-4s1.794-4,4-4s4,1.794,4,4S51.206,10,49,10z"></path></svg></button></div><div class="global-graph-outer"><div class="global-graph-container" data-cfg="{&quot;drag&quot;:true,&quot;zoom&quot;:true,&quot;depth&quot;:-1,&quot;scale&quot;:0.9,&quot;repelForce&quot;:0.5,&quot;centerForce&quot;:0.2,&quot;linkDistance&quot;:30,&quot;fontSize&quot;:0.6,&quot;opacityScale&quot;:1,&quot;showTags&quot;:true,&quot;removeTags&quot;:[],&quot;focusOnHover&quot;:true,&quot;enableRadial&quot;:true}"></div></div></div><div class="toc desktop-only"><button type="button" class="toc-header" aria-controls="toc-content" aria-expanded="true"><h3>目录</h3><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="fold"><polyline points="6 9 12 15 18 9"></polyline></svg></button><ul class="toc-content overflow" id="list-1"><li class="depth-0"><a href="#一场光标夺舍事故揪出-windows-dosvc-的-wmi-死循环" data-for="一场光标夺舍事故揪出-windows-dosvc-的-wmi-死循环">一场”光标夺舍”事故:揪出 Windows DoSvc 的 WMI 死循环</a></li><li class="depth-1"><a href="#1-事故现场" data-for="1-事故现场">1. 事故现场</a></li><li class="depth-1"><a href="#2-排查方法论sre-分层排除法" data-for="2-排查方法论sre-分层排除法">2. 排查方法论:SRE 分层排除法</a></li><li class="depth-1"><a href="#3-时间线复盘用日志还原的真相" data-for="3-时间线复盘用日志还原的真相">3. 时间线复盘(用日志还原的真相)</a></li><li class="depth-1"><a href="#4-一步步怎么定位的心路历程" data-for="4-一步步怎么定位的心路历程">4. 一步步怎么定位的(心路历程)</a></li><li class="depth-2"><a href="#41-第一次跑偏网易-uu-远程的-gvinput-驱动" data-for="41-第一次跑偏网易-uu-远程的-gvinput-驱动">4.1 第一次跑偏:网易 UU 远程的 gvinput 驱动</a></li><li class="depth-2"><a href="#42-系统日志干净的诡异" data-for="42-系统日志干净的诡异">4.2 系统日志干净的诡异</a></li><li class="depth-2"><a href="#43-wmi-5858-风暴浮出水面" data-for="43-wmi-5858-风暴浮出水面">4.3 WMI 5858 风暴浮出水面</a></li><li class="depth-2"><a href="#44-拆穿-svchost-的马甲是-dosvc" data-for="44-拆穿-svchost-的马甲是-dosvc">4.4 拆穿 svchost 的马甲:是 DoSvc</a></li><li class="depth-2"><a href="#45-为什么症状这么诡异三个症状的解释" data-for="45-为什么症状这么诡异三个症状的解释">4.5 为什么症状这么诡异?——三个症状的解释</a></li><li class="depth-1"><a href="#5-神助攻清单根因之外加重因素" data-for="5-神助攻清单根因之外加重因素">5. 神助攻清单(根因之外加重因素)</a></li><li class="depth-1"><a href="#6-处置与根治" data-for="6-处置与根治">6. 处置与根治</a></li><li class="depth-2"><a href="#61-立即止血" data-for="61-立即止血">6.1 立即止血</a></li><li class="depth-2"><a href="#62-根治防止复发" data-for="62-根治防止复发">6.2 根治(防止复发)</a></li><li class="depth-2"><a href="#63-卸掉-fuel" data-for="63-卸掉-fuel">6.3 卸掉 fuel</a></li><li class="depth-1"><a href="#7-复用windows-神秘卡顿排查脚本" data-for="7-复用windows-神秘卡顿排查脚本">7. 复用:Windows 神秘卡顿排查脚本</a></li><li class="depth-1"><a href="#8-几条血泪教训" data-for="8-几条血泪教训">8. 几条血泪教训</a></li><li class="depth-1"><a href="#9-进一步阅读" data-for="9-进一步阅读">9. 进一步阅读</a></li><li class="overflow-end"></li></ul></div></div><footer class><p>Created with <a href="https://quartz.jzhao.xyz/">Quartz v4.5.1</a> © 2026</p><ul><li><a href="https://github.com/jackyzha0/quartz">GitHub</a></li><li><a href="https://discord.gg/cRFFHYye7t">Discord Community</a></li></ul></footer></div></div></body><script type="application/javascript">function n(){let t=this.parentElement;t.classList.toggle("is-collapsed");let e=t.getElementsByClassName("callout-content")[0];if(!e)return;let l=t.classList.contains("is-collapsed");e.style.gridTemplateRows=l?"0fr":"1fr"}function c(){let t=document.getElementsByClassName("callout is-collapsible");for(let e of t){let l=e.getElementsByClassName("callout-title")[0],s=e.getElementsByClassName("callout-content")[0];if(!l||!s)continue;l.addEventListener("click",n),window.addCleanup(()=>l.removeEventListener("click",n));let o=e.classList.contains("is-collapsed");s.style.gridTemplateRows=o?"0fr":"1fr"}}document.addEventListener("nav",c);
-</script><script type="module">function f(i,e){if(!i)return;function r(o){o.target===this&&(o.preventDefault(),o.stopPropagation(),e())}function t(o){o.key.startsWith("Esc")&&(o.preventDefault(),e())}i?.addEventListener("click",r),window.addCleanup(()=>i?.removeEventListener("click",r)),document.addEventListener("keydown",t),window.addCleanup(()=>document.removeEventListener("keydown",t))}function y(i){for(;i.firstChild;)i.removeChild(i.firstChild)}var h=class{constructor(e,r){this.container=e;this.content=r;this.setupEventListeners(),this.setupNavigationControls(),this.resetTransform()}isDragging=!1;startPan={x:0,y:0};currentPan={x:0,y:0};scale=1;MIN_SCALE=.5;MAX_SCALE=3;cleanups=[];setupEventListeners(){let e=this.onMouseDown.bind(this),r=this.onMouseMove.bind(this),t=this.onMouseUp.bind(this),o=this.resetTransform.bind(this);this.container.addEventListener("mousedown",e),document.addEventListener("mousemove",r),document.addEventListener("mouseup",t),window.addEventListener("resize",o),this.cleanups.push(()=>this.container.removeEventListener("mousedown",e),()=>document.removeEventListener("mousemove",r),()=>document.removeEventListener("mouseup",t),()=>window.removeEventListener("resize",o))}cleanup(){for(let e of this.cleanups)e()}setupNavigationControls(){let e=document.createElement("div");e.className="mermaid-controls";let r=this.createButton("+",()=>this.zoom(.1)),t=this.createButton("-",()=>this.zoom(-.1)),o=this.createButton("Reset",()=>this.resetTransform());e.appendChild(t),e.appendChild(o),e.appendChild(r),this.container.appendChild(e)}createButton(e,r){let t=document.createElement("button");return t.textContent=e,t.className="mermaid-control-button",t.addEventListener("click",r),window.addCleanup(()=>t.removeEventListener("click",r)),t}onMouseDown(e){e.button===0&&(this.isDragging=!0,this.startPan={x:e.clientX-this.currentPan.x,y:e.clientY-this.currentPan.y},this.container.style.cursor="grabbing")}onMouseMove(e){this.isDragging&&(e.preventDefault(),this.currentPan={x:e.clientX-this.startPan.x,y:e.clientY-this.startPan.y},this.updateTransform())}onMouseUp(){this.isDragging=!1,this.container.style.cursor="grab"}zoom(e){let r=Math.min(Math.max(this.scale+e,this.MIN_SCALE),this.MAX_SCALE),t=this.content.getBoundingClientRect(),o=t.width/2,n=t.height/2,c=r-this.scale;this.currentPan.x-=o*c,this.currentPan.y-=n*c,this.scale=r,this.updateTransform()}updateTransform(){this.content.style.transform=`translate(${this.currentPan.x}px, ${this.currentPan.y}px) scale(${this.scale})`}resetTransform(){this.scale=1;let e=this.content.querySelector("svg");this.currentPan={x:e.getBoundingClientRect().width/2,y:e.getBoundingClientRect().height/2},this.updateTransform()}},C=["--secondary","--tertiary","--gray","--light","--lightgray","--highlight","--dark","--darkgray","--codeFont"],E;document.addEventListener("nav",async()=>{let e=document.querySelector(".center").querySelectorAll("code.mermaid");if(e.length===0)return;E||=await import("https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.4.0/mermaid.esm.min.mjs");let r=E.default,t=new WeakMap;for(let n of e)t.set(n,n.innerText);async function o(){for(let s of e){s.removeAttribute("data-processed");let a=t.get(s);a&&(s.innerHTML=a)}let n=C.reduce((s,a)=>(s[a]=window.getComputedStyle(document.documentElement).getPropertyValue(a),s),{}),c=document.documentElement.getAttribute("saved-theme")==="dark";r.initialize({startOnLoad:!1,securityLevel:"loose",theme:c?"dark":"base",themeVariables:{fontFamily:n["--codeFont"],primaryColor:n["--light"],primaryTextColor:n["--darkgray"],primaryBorderColor:n["--tertiary"],lineColor:n["--darkgray"],secondaryColor:n["--secondary"],tertiaryColor:n["--tertiary"],clusterBkg:n["--light"],edgeLabelBackground:n["--highlight"]}}),await r.run({nodes:e})}await o(),document.addEventListener("themechange",o),window.addCleanup(()=>document.removeEventListener("themechange",o));for(let n=0;n<e.length;n++){let v=function(){let g=l.querySelector("#mermaid-space"),m=l.querySelector(".mermaid-content");if(!m)return;y(m);let w=c.querySelector("svg").cloneNode(!0);m.appendChild(w),l.classList.add("active"),g.style.cursor="grab",u=new h(g,m)},M=function(){l.classList.remove("active"),u?.cleanup(),u=null},c=e[n],s=c.parentElement,a=s.querySelector(".clipboard-button"),d=s.querySelector(".expand-button"),p=window.getComputedStyle(a),L=a.offsetWidth+parseFloat(p.marginLeft||"0")+parseFloat(p.marginRight||"0");d.style.right=`calc(${L}px + 0.3rem)`,s.prepend(d);let l=s.querySelector("#mermaid-container");if(!l)return;let u=null;d.addEventListener("click",v),f(l,M),window.addCleanup(()=>{u?.cleanup(),d.removeEventListener("click",v)})}});
-</script><script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/copy-tex.min.js" type="application/javascript"></script><script src="../../postscript.js" type="module"></script></html>
+<strong>根治</strong>:设置里关闭"允许从其他电脑下载"</p>
+</div>
+    
+  </article>
+  <aside class="rail" aria-label="页面大纲与关联">
+<section class="rail-block">
+  <h2 class="rail-title">本文目录</h2>
+  <nav class="toc" id="toc" aria-label="本文目录">
+    <span class="toc-marker" id="toc-marker" aria-hidden="true"></span>
+    <ul><li class="g">
+    <a class="lvl-2" href="#1事故现场">1. 事故现场</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#2排查方法论sre分层排除法">2. 排查方法论:SRE 分层排除法</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#3时间线复盘用日志还原的真相">3. 时间线复盘(用日志还原的真相)</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#4一步步怎么定位的心路历程">4. 一步步怎么定位的(心路历程)</a>
+    <ul class="sub"><li class="lvl-3"><a href="#41第一次跑偏网易uu远程的gvinput驱动">4.1 第一次跑偏:网易 UU 远程的 gvinput 驱动</a></li><li class="lvl-3"><a href="#42系统日志干净的诡异">4.2 系统日志干净的诡异</a></li><li class="lvl-3"><a href="#43wmi5858风暴浮出水面">4.3 WMI 5858 风暴浮出水面</a></li><li class="lvl-3"><a href="#44拆穿svchost的马甲是dosvc">4.4 拆穿 svchost 的马甲:是 DoSvc</a></li><li class="lvl-3"><a href="#45为什么症状这么诡异三个症状的解释">4.5 为什么症状这么诡异?——三个症状的解释</a></li></ul>
+  </li><li class="g">
+    <a class="lvl-2" href="#5神助攻清单根因之外加重因素">5. 神助攻清单(根因之外加重因素)</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#6处置与根治">6. 处置与根治</a>
+    <ul class="sub"><li class="lvl-3"><a href="#61立即止血">6.1 立即止血</a></li><li class="lvl-3"><a href="#62根治防止复发">6.2 根治(防止复发)</a></li><li class="lvl-3"><a href="#63卸掉fuel">6.3 卸掉 fuel</a></li></ul>
+  </li><li class="g">
+    <a class="lvl-2" href="#7复用windows神秘卡顿排查脚本">7. 复用:Windows 神秘卡顿排查脚本</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#8几条血泪教训">8. 几条血泪教训</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#9进一步阅读">9. 进一步阅读</a>
+    
+  </li></ul>
+  </nav>
+</section>
+<section class="rail-block">
+  <h2 class="rail-title">本分类</h2>
+  <ul class="siblings"><li><a href="/SRE%E5%85%A5%E9%97%A8/k8s/0.K8s%E6%9E%B6%E6%9E%84.html">0.K8s架构</a></li><li><a href="/SRE%E5%85%A5%E9%97%A8/k8s/1.%E5%B0%86%E4%B8%80%E4%B8%AA%E6%9C%8D%E5%8A%A1%E6%94%BE%E5%85%A5%E9%9B%86%E7%BE%A4.html">1.将一个服务放入集群</a></li><li><a href="/SRE%E5%85%A5%E9%97%A8/k8s/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0/2.%E4%BB%8E%E8%AF%BBFact%E5%88%B0Cordon.html">2.从读Fact到Cordon</a></li><li><a href="/SRE%E5%85%A5%E9%97%A8/k8s/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0/5.%E4%B8%89%E4%B8%AA%E6%97%B6%E9%97%B4.html">5.三个时间</a></li><li><a href="/SRE%E5%85%A5%E9%97%A8/k8s/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0/6.%E4%BB%8E%20Go%20%E7%BB%93%E6%9E%84%E4%BD%93%E5%88%B0%20etcd%20%E6%8C%81%E4%B9%85%E5%8C%96.html">6.从 Go 结构体到 etcd 持久化</a></li></ul>
+  <a class="rail-more" href="/cat/SRE%E5%85%A5%E9%97%A8/%E6%8A%80%E5%B7%A7.html">查看本目录 2 篇 →</a>
+</section>
+<div class="rail-controls">
+  <button type="button" class="rail-focus-btn" data-focus-toggle aria-pressed="false"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>专注阅读</span></button>
+  <button class="to-top" id="to-top" type="button"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>回到顶部</span></button>
+</div>
+</aside>
+</div>
+</main>
+<footer class="foot">
+  <div><span class="foot-mark">imicola</span> · 学习笔记档案</div>
+  <div><a href="/archive.html">归档</a> · <a href="/tags.html">标签</a> · <a href="#top">回到顶部</a></div>
+</footer>
+<div class="scrim" id="scrim" hidden></div>
+<button class="fab" id="fab" type="button" aria-label="回到顶部"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span class="fab-label">顶部</span></button>
+<nav class="bottom-nav" id="bottom-nav" aria-label="移动导航">
+  <a class="bottom-dest" href="/">
+    <span class="bottom-pill" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5h3V21h4a1 1 0 0 0 1-1V9.5"/></svg></span>
+    <span class="bottom-label">主页</span>
+  </a>
+  <button type="button" class="bottom-dest" id="mobile-drawer-toggle" aria-expanded="false" aria-controls="drawer">
+    <span class="bottom-pill" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h6l2 2h8a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V7A1.5 1.5 0 0 1 4 5.5Z"/><path d="M7.5 12h9M7.5 15.5h6"/></svg></span>
+    <span class="bottom-label">目录</span>
+  </button>
+  <a class="bottom-dest" href="/archive.html">
+    <span class="bottom-pill" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4.5" rx="1.5"/><path d="M5 8.5v10A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-10"/><path d="M9.5 13h5"/></svg></span>
+    <span class="bottom-label">归档</span>
+  </a>
+  <a class="bottom-dest" href="/tags.html">
+    <span class="bottom-pill" aria-hidden="true"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 3H6a2 2 0 0 0-2 2v6.5a2 2 0 0 0 .59 1.41l7.5 7.5a2 2 0 0 0 2.82 0l5.5-5.5a2 2 0 0 0 0-2.82l-7.5-7.5A2 2 0 0 0 12.5 3Z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg></span>
+    <span class="bottom-label">标签</span>
+  </a>
+</nav>
+<div class="search-scrim" id="search-scrim" hidden></div>
+<div class="search-dialog" id="search-dialog" role="dialog" aria-modal="true" aria-label="全局检索" hidden>
+  <div class="search-head">
+    <span class="search-head-icon" aria-hidden="true"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>
+    <input class="search-input" id="search-input" type="search" placeholder="搜索笔记标题、正文、标签或小节…" autocomplete="off" spellcheck="false" aria-label="搜索笔记">
+    <button class="icon-btn search-clear" id="search-clear" type="button" aria-label="清空搜索" hidden><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <button class="search-esc" id="search-close" type="button" aria-label="关闭搜索">Esc</button>
+  </div>
+  <div class="search-chips" id="search-chips" role="group" aria-label="按目录筛选"><button type="button" class="chip search-chip is-active" data-scope="all">全部<span class="count">237</span></button><button type="button" class="chip search-chip" data-cat="SRE入门" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">SRE入门<span class="count">63</span></button><button type="button" class="chip search-chip" data-cat="ACM" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">ACM<span class="count">55</span></button><button type="button" class="chip search-chip" data-cat="归档" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">归档<span class="count">53</span></button><button type="button" class="chip search-chip" data-cat="编程语言" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)">编程语言<span class="count">28</span></button><button type="button" class="chip search-chip" data-cat="imicola的思绪小屋" style="--cat-tone:var(--tone-6);--cat-bg:var(--tone-6-bg);--cat-on-bg:var(--tone-6-on-bg);--cat-surface:var(--tone-6-surface)">imicola的思绪小屋<span class="count">13</span></button><button type="button" class="chip search-chip" data-cat="杂项" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)">杂项<span class="count">13</span></button><button type="button" class="chip search-chip" data-cat="基础入门" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">基础入门<span class="count">11</span></button><button type="button" class="chip search-chip" data-cat="模板" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">模板<span class="count">1</span></button></div>
+  <div class="search-meta">
+    <span class="search-count" id="search-count">输入关键词开始检索 · 共 237 篇</span>
+    <span class="search-hints" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></span>
+  </div>
+  <div class="search-results" id="search-results" role="listbox" aria-label="搜索结果"></div>
+  <div class="search-empty empty" id="search-empty" hidden><strong>没有找到匹配的笔记</strong>换个关键词或切换目录试试。</div>
+</div>
+</body>
+</html>
