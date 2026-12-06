@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>锐评我用过的所有 Harness 框架</title>
+<meta name="description" content="超级赛博鸡蛋领取者 imicola 正在发表高见(?),目前用过的 Agent Harness 框架有: Antigravity Claude Code CLI Codex ChatGPT OpenCode(omo形态…">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%227%22%20fill%3D%22%23244B8C%22%2F%3E%3Cpath%20d%3D%22M12%206.2c3.2%200%205.8%202.6%205.8%205.8s-2.6%205.8-5.8%205.8S6.2%2015.2%206.2%2012c0-2.1%201-3.9%202.7-4.9%22%20fill%3D%22none%22%20stroke%3D%22%23FAF8F5%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.2%22%20fill%3D%22%23FAF8F5%22%2F%3E%3C%2Fsvg%3E">
+<script>(function(){try{var q=/[?&]theme=(light|dark)/.exec(location.search);var t=localStorage.getItem("garden-theme");var ok=/^(light|dark)$/.test(t);var m=window.matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light";document.documentElement.dataset.theme=q?q[1]:ok?t:m;}catch(e){}})()</script>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FAF8F5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101217" media="(prefers-color-scheme: dark)">
+<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/serif-400.woff2" crossorigin>
+<link rel="stylesheet" href="/assets/katex.css">
+<link rel="stylesheet" href="/assets/theme.css?v=3cee6521b">
+<script src="/assets/app.js?v=3cee6521b" defer></script>
+</head>
+<body id="top" data-page="note">
+<a class="skip" href="#main">跳到正文</a>
+<nav class="nav-rail" id="nav-rail" aria-label="主导航">
+  <div class="rail-top">
+    <a class="rail-brand" href="/" aria-label="imicola 学习笔记档案" title="imicola 学习笔记档案"><svg class="icon icon-brand" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6" fill="currentColor" fill-opacity="0.14"/><path d="M12 6.5c3.2 0 5.5 2.3 5.5 5.5s-2.3 5.5-5.5 5.5S6.5 15.2 6.5 12c0-2.1 1-3.9 2.7-4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/></svg><span class="visually-hidden">imicola</span></a>
+    <button class="rail-fab" id="search-trigger" type="button" aria-label="检索笔记" aria-haspopup="dialog" aria-controls="search-dialog" title="检索笔记 (⌘K)">
+      <span class="rail-fab-icon" aria-hidden="true"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>
+      <span class="rail-fab-kbd" aria-hidden="true">⌘K</span>
+    </button>
+  </div>
+  <div class="rail-items">
+    <a class="rail-dest" href="/">
+      <span class="rail-pill" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5h3V21h4a1 1 0 0 0 1-1V9.5"/></svg></span>
+      <span class="rail-label">主页</span>
+    </a>
+    <button type="button" class="rail-dest" id="drawer-toggle" aria-expanded="false" aria-controls="drawer">
+      <span class="rail-pill" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h6l2 2h8a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V7A1.5 1.5 0 0 1 4 5.5Z"/><path d="M7.5 12h9M7.5 15.5h6"/></svg></span>
+      <span class="rail-label">目录</span>
+    </button>
+    <a class="rail-dest" href="/archive.html">
+      <span class="rail-pill" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4.5" rx="1.5"/><path d="M5 8.5v10A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-10"/><path d="M9.5 13h5"/></svg></span>
+      <span class="rail-label">归档</span>
+    </a>
+    <a class="rail-dest" href="/tags.html">
+      <span class="rail-pill" aria-hidden="true"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 3H6a2 2 0 0 0-2 2v6.5a2 2 0 0 0 .59 1.41l7.5 7.5a2 2 0 0 0 2.82 0l5.5-5.5a2 2 0 0 0 0-2.82l-7.5-7.5A2 2 0 0 0 12.5 3Z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg></span>
+      <span class="rail-label">标签</span>
+    </a>
+  </div>
+  <div class="rail-foot">
+    <button type="button" class="rail-icon-btn" id="focus-toggle" data-focus-toggle aria-pressed="false" aria-label="专注阅读" title="专注阅读 (F)"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+    <div class="rail-theme" role="group" aria-label="配色主题">
+      <button type="button" class="rail-icon-btn" data-theme-set="light" aria-label="浅色主题" aria-pressed="true" title="浅色主题"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></button>
+      <button type="button" class="rail-icon-btn" data-theme-set="dark" aria-label="深色主题" aria-pressed="false" title="深色主题"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg></button>
+    </div>
+  </div>
+</nav>
+<header class="mobile-bar has-title" id="mobile-bar">
+  <div class="mobile-brand-wrap">
+    <a class="mobile-brand" href="/"><svg class="icon icon-brand" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6" fill="currentColor" fill-opacity="0.14"/><path d="M12 6.5c3.2 0 5.5 2.3 5.5 5.5s-2.3 5.5-5.5 5.5S6.5 15.2 6.5 12c0-2.1 1-3.9 2.7-4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/></svg><span>imicola</span></a>
+    <span class="mobile-title" id="mobile-title">锐评我用过的所有 Harness 框架</span>
+  </div>
+  <div class="mobile-actions">
+    <button class="mobile-search-btn" id="mobile-search-trigger" type="button" aria-label="搜索笔记" aria-haspopup="dialog" aria-controls="search-dialog">
+      <svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><span>搜索</span>
+    </button>
+    <div class="seg seg-compact" role="group" aria-label="配色主题">
+      <span class="seg-thumb" aria-hidden="true"></span>
+      <button type="button" data-theme-set="light" aria-label="浅色主题" aria-pressed="true"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></button>
+      <button type="button" data-theme-set="dark" aria-label="深色主题" aria-pressed="false"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="float-bar has-title" id="float-bar" role="region" aria-label="阅读状态栏">
+  <div class="float-bar-inner">
+    <span class="float-title" id="float-title">锐评我用过的所有 Harness 框架</span>
+    <div class="float-actions">
+      <button type="button" class="float-btn" data-focus-toggle aria-pressed="false" aria-label="专注阅读" title="专注阅读 (F)"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+      <button type="button" class="float-btn float-search-btn" data-open-search aria-label="检索笔记" title="检索笔记 (⌘K)"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><kbd class="float-kbd" aria-hidden="true">⌘K</kbd></button>
+      <button type="button" class="float-btn float-theme-btn" data-theme-toggle aria-label="切换配色主题" title="切换配色主题"><span class="theme-icon-light" aria-hidden="true"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg></span><span class="theme-icon-dark" aria-hidden="true"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></span></button>
+    </div>
+  </div>
+  <div class="float-prog" aria-hidden="true"><span id="progress-bar"></span></div>
+</div>
+<aside class="vault-sheet" id="drawer" aria-label="目录与标签" aria-hidden="true">
+  <div class="vault-sheet-head">
+    <div>
+      <h2 class="vault-sheet-title">知识库目录</h2>
+      <p class="vault-sheet-sub">247 篇笔记 · 68 个文件夹</p>
+    </div>
+    <button type="button" class="icon-btn" id="drawer-close" aria-label="关闭目录"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="vault-sheet-body">
+    <section class="vault-section panel">
+      <h3 class="panel-title">目录</h3>
+      <ul class="tree"><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 ACM"></button>
+    <a class="tree-label" href="/cat/ACM.html">ACM</a><span class="count">55</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E5%A5%87%E5%A6%99C%2B%2B%E7%94%A8%E6%B3%95.html">奇妙C++用法</a><span class="count">3</span></div></li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 算法"></button>
+    <a class="tree-label" href="/cat/ACM/%E7%AE%97%E6%B3%95.html">算法</a><span class="count">48</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E7%AE%97%E6%B3%95/DP%20%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92.html">DP 动态规划</a><span class="count">4</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E7%AE%97%E6%B3%95/%E6%95%B0%E8%AE%BA.html">数论</a><span class="count">5</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E7%AE%97%E6%B3%95/%E5%9B%BE%E8%AE%BA.html">图论</a><span class="count">3</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%AE%B5%E6%A0%91Seg.html">线段树Seg</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E7%AE%97%E6%B3%95/%E6%9D%82%E9%A1%B9%E7%AC%94%E8%AE%B0.html">杂项笔记</a><span class="count">5</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 题解"></button>
+    <a class="tree-label" href="/cat/ACM/%E9%A2%98%E8%A7%A3.html">题解</a><span class="count">4</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E9%A2%98%E8%A7%A3/Atcoder.html">Atcoder</a><span class="count">1</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E9%A2%98%E8%A7%A3/Codeforces.html">Codeforces</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/ACM/%E9%A2%98%E8%A7%A3/%E6%95%A3%E9%A2%98%E9%A2%98%E8%A7%A3.html">散题题解</a><span class="count">1</span></div></li></ul></div>
+</li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-6);--cat-bg:var(--tone-6-bg);--cat-on-bg:var(--tone-6-on-bg);--cat-surface:var(--tone-6-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 imicola的思绪小屋"></button>
+    <a class="tree-label" href="/cat/imicola%E7%9A%84%E6%80%9D%E7%BB%AA%E5%B0%8F%E5%B1%8B.html">imicola的思绪小屋</a><span class="count">13</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/imicola%E7%9A%84%E6%80%9D%E7%BB%AA%E5%B0%8F%E5%B1%8B/%E6%80%9D%E8%80%83.html">思考</a><span class="count">4</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/imicola%E7%9A%84%E6%80%9D%E7%BB%AA%E5%B0%8F%E5%B1%8B/%E9%9A%8F%E7%AC%94.html">随笔</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/imicola%E7%9A%84%E6%80%9D%E7%BB%AA%E5%B0%8F%E5%B1%8B/%E9%97%B2%E8%B0%88.html">闲谈</a><span class="count">6</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 SRE入门"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8.html">SRE入门</a><span class="count">73</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-6);--cat-bg:var(--tone-6-bg);--cat-on-bg:var(--tone-6-on-bg);--cat-surface:var(--tone-6-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Docker.html">Docker</a><span class="count">3</span></div></li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 Go语言"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Go%E8%AF%AD%E8%A8%80.html">Go语言</a><span class="count">17</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Go%E8%AF%AD%E8%A8%80/HTTP%E5%BC%80%E5%8F%91.html">HTTP开发</a><span class="count">7</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 k8s"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/k8s.html">k8s</a><span class="count">13</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 项目笔记"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/k8s/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0.html">项目笔记</a><span class="count">11</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/k8s/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0/%E9%A1%B9%E7%9B%AE%E9%97%AE%E9%A2%98%E5%85%AB%E8%82%A1.html">项目问题八股</a><span class="count">3</span></div></li></ul></div>
+</li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 Lab"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab.html">Lab</a><span class="count">10</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab/N9e%20Lab%20witness-go.html">N9e Lab witness-go</a><span class="count">8</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab/%E7%AE%80%E5%8D%95%E7%9A%84%E7%AB%AF%E5%8F%A3%E8%BF%BD%E8%B8%AA%E5%B7%A5%E5%85%B7.html">简单的端口追踪工具</a><span class="count">2</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 Linux"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Linux.html">Linux</a><span class="count">23</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Linux/Linux%E7%B3%BB%E7%BB%9F.html">Linux系统</a><span class="count">10</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Linux/%E5%B8%B8%E8%A7%81%E5%91%BD%E4%BB%A4.html">常见命令</a><span class="count">11</span></div></li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 高级Linux知识"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Linux/%E9%AB%98%E7%BA%A7Linux%E7%9F%A5%E8%AF%86.html">高级Linux知识</a><span class="count">2</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Linux/%E9%AB%98%E7%BA%A7Linux%E7%9F%A5%E8%AF%86/proc.html">proc</a><span class="count">2</span></div></li></ul></div>
+</li></ul></div>
+</li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/%E5%B7%A5%E5%85%B7.html">工具</a><span class="count">4</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/%E6%8A%80%E5%B7%A7.html">技巧</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/%E7%BD%91%E7%BB%9C.html">网络</a><span class="count">1</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 编程语言"></button>
+    <a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80.html">编程语言</a><span class="count">28</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 C++"></button>
+    <a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/C%2B%2B.html">C++</a><span class="count">22</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/C%2B%2B/STL.html">STL</a><span class="count">13</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/C%2B%2B/%E5%9F%BA%E7%A1%80%E8%AF%AD%E6%B3%95.html">基础语法</a><span class="count">9</span></div></li></ul></div>
+</li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/Java.html">Java</a><span class="count">2</span></div></li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 Python"></button>
+    <a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/Python.html">Python</a><span class="count">4</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 CS61A"></button>
+    <a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/Python/CS61A.html">CS61A</a><span class="count">4</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/Python/CS61A/Something.html">Something</a><span class="count">2</span></div></li></ul></div>
+</li></ul></div>
+</li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 归档"></button>
+    <a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3.html">归档</a><span class="count">53</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 大二上期末"></button>
+    <a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%BA%8C%E4%B8%8A%E6%9C%9F%E6%9C%AB.html">大二上期末</a><span class="count">7</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%BA%8C%E4%B8%8A%E6%9C%9F%E6%9C%AB/%E5%A4%8D%E5%8F%98%E5%87%BD%E6%95%B0.html">复变函数</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%BA%8C%E4%B8%8A%E6%9C%9F%E6%9C%AB/%E6%A6%82%E7%8E%87%E8%AE%BA.html">概率论</a><span class="count">3</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%BA%8C%E4%B8%8A%E6%9C%9F%E6%9C%AB/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84.html">数据结构</a><span class="count">2</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 大一下期末"></button>
+    <a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%B8%80%E4%B8%8B%E6%9C%9F%E6%9C%AB.html">大一下期末</a><span class="count">19</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%B8%80%E4%B8%8B%E6%9C%9F%E6%9C%AB/%E5%A4%A7%E5%AD%A6%E7%89%A9%E7%90%86.html">大学物理</a><span class="count">3</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%B8%80%E4%B8%8B%E6%9C%9F%E6%9C%AB/%E9%AB%98%E7%AD%89%E6%95%B0%E5%AD%A6.html">高等数学</a><span class="count">6</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%B8%80%E4%B8%8B%E6%9C%9F%E6%9C%AB/%E7%A6%BB%E6%95%A3%E6%95%B0%E5%AD%A6.html">离散数学</a><span class="count">8</span></div></li></ul></div>
+</li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-6);--cat-bg:var(--tone-6-bg);--cat-on-bg:var(--tone-6-on-bg);--cat-surface:var(--tone-6-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E5%A4%A7%E4%B8%80%E4%B8%8B%E6%9A%91%E6%9C%9F%E8%AE%A1%E5%88%92.html">大一下暑期计划</a><span class="count">4</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E6%A6%82%E7%8E%87%E8%AE%BA%E4%B8%8E%E6%95%B0%E7%90%86%E7%BB%9F%E8%AE%A1.html">概率论与数理统计</a><span class="count">8</span></div></li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 计算机组成原理"></button>
+    <a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BB%84%E6%88%90%E5%8E%9F%E7%90%86.html">计算机组成原理</a><span class="count">6</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BB%84%E6%88%90%E5%8E%9F%E7%90%86/%E8%AF%BE%E4%B8%8A%E7%AC%94%E8%AE%B0.html">课上笔记</a><span class="count">5</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 数据结构"></button>
+    <a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84.html">数据结构</a><span class="count">3</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E8%AF%BE%E4%B8%8A%E7%AC%94%E8%AE%B0.html">课上笔记</a><span class="count">3</span></div></li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 数据库系统"></button>
+    <a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E6%95%B0%E6%8D%AE%E5%BA%93%E7%B3%BB%E7%BB%9F.html">数据库系统</a><span class="count">5</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E6%95%B0%E6%8D%AE%E5%BA%93%E7%B3%BB%E7%BB%9F/SQL.html">SQL</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%BD%92%E6%A1%A3/%E6%95%B0%E6%8D%AE%E5%BA%93%E7%B3%BB%E7%BB%9F/%E8%AF%BE%E4%B8%8A%E6%95%99%E5%AD%A6.html">课上教学</a><span class="count">3</span></div></li></ul></div>
+</li></ul></div>
+</li><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 基础入门"></button>
+    <a class="tree-label" href="/cat/%E5%9F%BA%E7%A1%80%E5%85%A5%E9%97%A8.html">基础入门</a><span class="count">11</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%9F%BA%E7%A1%80%E5%85%A5%E9%97%A8/MIT-Missing-Semester.html">MIT-Missing-Semester</a><span class="count">8</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%9F%BA%E7%A1%80%E5%85%A5%E9%97%A8/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BD%91%E7%BB%9C.html">计算机网络</a><span class="count">1</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E5%9F%BA%E7%A1%80%E5%85%A5%E9%97%A8/%E4%B8%80%E4%BA%9B%E7%9F%A5%E8%AF%86.html">一些知识</a><span class="count">2</span></div></li></ul></div>
+</li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E6%A8%A1%E6%9D%BF.html">模板</a><span class="count">1</span></div></li><li class="tree-node" data-open="true">
+  <div class="tree-line" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)">
+    <button class="caret" type="button" aria-expanded="true" aria-label="展开或收起 杂项"></button>
+    <a class="tree-label" href="/cat/%E6%9D%82%E9%A1%B9.html" aria-current="page">杂项</a><span class="count">13</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E6%9D%82%E9%A1%B9/Latex.html">Latex</a><span class="count">3</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E6%9D%82%E9%A1%B9/%E6%8A%98%E8%85%BE.html">折腾</a><span class="count">2</span></div></li></ul></div>
+</li></ul>
+    </section>
+    <section class="vault-section panel">
+      <h3 class="panel-title">标签</h3>
+      <div class="chips"><a class="chip" href="/tags/docker.html">docker<span class="count">3</span></a><a class="chip" href="/tags/go.html">go<span class="count">3</span></a><a class="chip" href="/tags/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BD%91%E7%BB%9C.html">计算机网络<span class="count">2</span></a><a class="chip" href="/tags/%E6%9D%82%E8%B0%88.html">杂谈<span class="count">1</span></a></div>
+    </section>
+    <section class="vault-section vault-summary panel">
+      <h3 class="panel-title">关于</h3>
+      <p class="drawer-about">用 Obsidian 写作，静态生成。</p>
+    </section>
+  </div>
+</aside>
+<main id="main" class="stage stage--note">
+<div class="note-stage" id="note-stage">
+  <article class="note" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)">
+    <header class="note-head">
+      <nav class="crumbs" aria-label="面包屑"><a href="/cat/%E6%9D%82%E9%A1%B9.html">杂项</a></nav>
+      <h1 class="note-title" data-vt="vt-n-1xovd0k">锐评我用过的所有 Harness 框架</h1>
+      <div class="note-meta"><span class="meta-item"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>4,055 字 · 约 10 分钟</span></span></div>
+      
+    </header>
+    <nav class="toc-inline" aria-label="本文目录">
+  <details>
+    <summary>本文目录 · 13 节</summary>
+    <ol><li><a href="#目前主力使用">目前主力使用</a></li><li><a href="#chatgpt">ChatGPT</a></li><li><a href="#zcode">Zcode</a></li><li><a href="#antigravity">Antigravity</a></li><li><a href="#workbuddy">Workbuddy</a></li><li><a href="#trae">Trae</a></li><li><a href="#qoder">Qoder</a></li><li><a href="#deepseekharness">DeepSeek Harness</a></li><li><a href="#piandomp">pi and omp</a></li><li><a href="#使用过一段时间">使用过一段时间</a></li><li><a href="#opencode">OpenCode</a></li><li><a href="#claudecodecli">Claude Code CLI</a></li><li><a href="#vscodecopilot">Vscode Copilot</a></li></ol>
+  </details>
+</nav>
+    <div class="prose"><p>超级赛博鸡蛋领取者 <em>imicola</em> 正在发表高见(?),目前用过的 Agent Harness 框架有:</p>
+<ul>
+<li>Antigravity</li>
+<li>Claude Code CLI</li>
+<li>Codex</li>
+<li>ChatGPT</li>
+<li>OpenCode(omo形态)</li>
+<li>pi</li>
+<li>oh my pi</li>
+<li>Trae</li>
+<li>Workbuddy / Codebuddy</li>
+<li>Vscode Copilot</li>
+<li>Qoder</li>
+<li>Deepseek harness</li>
+<li>Zcode</li>
+</ul>
+<hr>
+<h2 id="目前主力使用">目前主力使用</h2>
+<p><em>imicola</em> 目前还在主力使用的框架主要是御三家中的 ChatGPT 和 Antigravity，同时国模上使用的是 Zcode , dsh , Workbuddy (刚刚弃用)，Qoder (学生免费会员过期后就不用)，同时也在用 pi 与 omp</p>
+<h2 id="chatgpt">ChatGPT</h2>
+<p><em>GPT 专武</em></p>
+<p>稳定性的神，搭配 GPT 使用几乎不会在任务上出现问题,自动审查模式配合 /goal 非常好用, Computer Use 和 Web Use 在 Windows 会和你抢鼠标并且非常耗费额度，建议非必要不用，无头浏览器其实挺好用了。同时 ChatGPT Work 下似乎不会打开内联的浏览器做审查而是更加偏向无头浏览器。</p>
+<p>主要问题是，因为是 GPT 专武,对其他家的模型适配不是很好，经可能或多或少会出现一些问题，还是需要搭配自家的模型才好用，虽然 OpenAI 不够 Open 已经是常有的事情了</p>
+<hr>
+<h2 id="zcode">Zcode</h2>
+<p><em>不错的开箱即用 Agent Harness</em></p>
+<p>虽然之前 Zcode 暴雷了，但是 <em>imicola</em> 一直在坚持不懈的使用 (:spoiler[才不是因为 imicola 有嘎啦嘛家的 plan,然后在 Zcode 里有1.5倍的额度优惠呢]) ,抛开这些来说，Zcode 的 Harness 设计的确实不错，内置了很多 Agent 工具，自动化浏览器与 computer use等,远程链接体验也非常完善，每天晚上还会发3亿的 glm5.3f 的 token,虽然因为 <em>imicola</em> 学校 11 点断电准时和鸡蛋时间错开导致一次都没用过(</p>
+<p>Zcode 团队在长程任务的编排上似乎是下过功夫，跑一个很复杂的工作的时候，Agent 不会忘记目标,非常省心;总的来说，如果需要一个开箱即用的 Harness ,Zcode感觉是一个不错的选择。就是之前用Zcode做长程任务的时候，做到后面页面特别卡,不知道经过现在的迭代后会不会好一些</p>
+<hr>
+<h2 id="antigravity">Antigravity</h2>
+<p><em>有点难用(</em></p>
+<p>说实话，如果不是咕噜咕噜对 Agy 的反代的超级无敌雷霆狂杀，我感觉没有什么人愿意使用 Agy(, 奈何 Agy 里的氢猫真的很好用,而且额度给的很大方，Agy 拖氢猫后退了!</p>
+<p>Antigravity 如同一个标准的互联网超级巨人生产出来的产品，以稳定性与健壮性为主，反而失去了作为 Harness 框架最重要的精神，就是充分发挥模型能力，你可以在 Agy 里看见很多一眼看过去很厉害的功能，agy的打出 <code>/</code> 后蹦出来的菜单是我见过最长的，有一些一眼看过去很有潜力的功能，比如 <code>/swarm</code> 和 <code>/teamwork</code>，这种大型的 Agent 集群功能；但是奈何 Agy 底层设计太难绷了，Agent 使用的 终端实例 是电脑本机不隔离的，是直接带上 profile 的，是没有生命周期的。经常见到任务跑完了还有几十个终端实例在跑...</p>
+<p>还有比较神秘的就是，它的搜索，在 <em>imicola</em> 电脑里已经有 wsl grep + pwsh7 rg 的情况下，它居然，<strong>居然一个一个的读文件来找自己需要什么!!!</strong> 感觉就和谷歌在炫耀自己家模型的能力一般</p>
+<hr>
+<h2 id="workbuddy">Workbuddy</h2>
+<p><em>有点神秘</em></p>
+<p>听说 Workbuddy 的底层 Harenss 走的是 Claude Code 路线的设计，但是走 Claude Code 路线设计不太可能；<em>imicola</em> 为了白嫖积分而使用 wb ,在体验感觉上只能算是 「能用」的梯队，但是似乎模型能力在 wb 框架下会有所削弱，wb 上的 <em>DeepSeek-v4.1flash-1017</em> 能力似乎不如在轻度插件支持下的 dsh 中的表现；据我观察，wb 中的模型，惰性似乎都很强，想要达成一个好的效果可能需要专门斟酌一下提示词</p>
+<p>wb 虽然积分给的很多，但是每天每个模型有一个调用上限，似乎是1亿 token，所以如果想干超大任务与长程任务的话，wb反而不太适合；底层的 Harness 设计似乎一般般，没有过多亮眼的设计，前端样式似乎也有bug，在执行任务的时候直接发送调整指令，会让流式输出卡住,反正挺诡异的。而且不知道 wb 是不是为了让办公人群也能用明白，将很多 tool use 的细节隐藏了，导致我有时候没办法通过模型的调用内容与 tool 返回判断模型是不是在干一些很神秘的事情 :spoiler[就比如说之前有一次在用 wb 的时候，模型没找到本机的 browser-agent，然后尝试调用机器上的 chrome 的调试模式自己写极简工具去调用截图]</p>
+<hr>
+<h2 id="trae">Trae</h2>
+<p><em>似乎不错</em></p>
+<p>新版 Trae 没怎么深入体验过，但是很久之前(似乎是在哈基米2.5Pro)时代，用过很长一段时间的 Trae</p>
+<p>之前的 Trae 还是在那个 IDE 插件漫天飞的产物，<em>imicola</em> 使用国际版 Trae 完成了人生中第一个较为完整但是非常粗糙的全栈 vibe coding 项目 <a href="https://github.com/imicola/notebit">imicola/notebit</a></p>
+<p>放到现在焕然一新的 Trae 来看，我感觉应该是目前国内大厂产品下做的最出色的一个了，整体的 tool call 错误率比较低，同时也内置了产品内联的浏览器，并且做了深度适配；而且 Trae 送的积分也挺多的说是，并且最重要的是似乎没有每天限制，但是会在高峰期遇到模型排队的现象，可能整体时间完成的时间上稍微慢一些</p>
+<p>但是我没有使用 Trae 做过长程任务与超大型任务，Trae 中的模型派发 subagent 的意愿似乎也不高，所以我不太好说在大型仓库与任务面前这个 Harness 基座是否能有很好的发挥</p>
+<hr>
+<h2 id="qoder">Qoder</h2>
+<p><em>你问 Qoder 好用还是难用，Qoder 好难用是什么意思?</em></p>
+<p><strong>阿里到底会不会做产品？</strong></p>
+<p><em>imicola</em> 为了打阿里组织的天工开物的比赛，深度使用了大概一个星期的 Qoder, 由于 <em>imicola</em> 的学生优惠券都拿去买服务器了，且自己的账号不知道为什么没办法领取第一个月 Qoder 的20块钱优惠，所以一怒之下斥巨资在新账号下购买了 Qoder Pro。</p>
+<p>深度用下来，Qoder如同一个大号 Agy，有很多一眼看过去非常优秀的设计功能， <code>repo wiki</code> 和 知识库 都是其他家少见的功能，同时前端设计很不错，第一眼很有使用的欲望</p>
+<p>但是这种使用欲望会在使用 qoder 正式跑一次任务后被摧毁的灰飞烟灭；不知道为什么，在 ds 拥有 200-300 tps吞吐量的情况下，等待一个任务的完成也非常非常久；个人体感下在 Qoder 中完成一个同类型任务的耗时比在其他 Harness 里慢了至少 40%，同时底层工具调用感觉完全没有优化测试过，在 ds 拥有 384K tokens 最大输出的情况下，居然会在 Qoder 中因为超出这个输出限制而被戒断(?)</p>
+<p>Qoder对工具的打磨也非常神秘，举个简单例子，一般的 harness 工具在打磨 write 这个工具的时候，如果模型在对话上下文中从来没有读取过一个已经存在的文件，那么 tool 就会阻止这次的写入并且强制要求模型读一次文件 ，防止模型因为 「自信写入」与神秘幻觉，出现低级的错误问题；但是 Qoder 的 Harness 就给 Agent 提供了一个 <em>非常舒适的环境</em>，LLM 想怎么改就怎么改.jpg ,这导致 Qoder 总是在 LLM 进行到后期走全量测试与编译的时候才会将文件错误暴露出来，即浪费了时间也消耗了额度...</p>
+<p>再说说子代理的功能，似乎只有在使用 Qwen 模型的时候, Qoder 才会愿意将 subagent 单独放在一个空间跑，而我使用 ds 的时候，经常就是直接在对话上下文中召唤3个子代理，然后三个子代理跑个300秒左右准时下班，然后主 Agent 才继续往下走,同时，对于长时间的终端任务，Qoder 里的模型将其放到 background 中的意愿也很低，就干等一个编译，一个测试跑完，然后美美吃上 pwsh 的神秘报错</p>
+<p>再说到优化问题，harness 产品在流式输出下前端界面渲染压力大，有卡顿是常见的事情，从DeepSeek Harness，Zcode 到 ChatGPT 都没办法做出特别好的优化，但是你 Qoder 呢? 在让人完全看不懂现在模型在干什么的情况下，不仅前端有卡顿，使用 Qoder 的时候，整个电脑都会卡卡的...什么感受呢，你给 Zcode 甩了一个 goal，然后将它最小化到任务栏里，Zcode会停止前端的渲染释放压力，同时后端的 Harness 压力并不大，虽然会吃一些内存，但是整个电脑流程运行还是没问题的；但是 Qoder 在前端页面卡的要死的情况下，会连带着让整个电脑变得无比卡顿，在配合 Qoder 那超级无敌长的任务进行时间，就让 Qoder 在跑任务这段时间使用电脑是一种折磨...</p>
+<p>最后再说这个性价比的问题，Qoder 的产品是唯一一个我在国内御三家(腾讯，字节，阿里)中花了钱的产品，然而 Qoder 给我的反馈就是我以后再也不会订阅他们家的产品了；一个全栈项目MVP做下来，就花费了会员 2000 积分中的一半，再加上打磨，测试，部署，整体下来没 2 天 Qoder 的积分就消耗完了；而这个会员，除了每个月比普通用户多 2000 积分，site 比普通用户多一些权益外，基本没有更多更好的权益了；同时阿里家的这个订阅，就如同原价买 API 一样，基本没有任何的折扣优惠；那么问题就来了，我在有更好的工具，更便宜的订阅下，我为什么要选择你们家的产品?订阅没有性价比，而工具做的让人一言难尽...有一种来自大厂下的傲慢内核...</p>
+<hr>
+<h2 id="deepseekharness">DeepSeek Harness</h2>
+<p><em>潜力极大</em></p>
+<p>DeepSeek Harness(dsh)，深度求索官方 Harness，大肥鱼指定专武， :spoiler[其实感觉在只使用单个Agent实例的情况下没有 omp 强] ，想定制什么功能自己做.jpg。插件式的架构让其一开始就不可能作为一个开箱即用的 Harness 进行，但是好在 ds 的热度足够高，ds 官方足够支持开源生态。让 dsh 插件生态拥有无与伦比的活力</p>
+<p>作为一个全方向的 Harness 来说，dsh 应该是打不过类似 cc，omp，codex这种老牌选手的，但是 dsh 最大的最大的优势就是，每个人都可以做自己的 Harness，dsh 是一种越用越顺手的 Harness，同时也是社区极其庞大的 Harness ，我相信在这种环境下，dsh 的发展肯定是勃勃生机万物竞发的生态景象的</p>
+<p>但是对于肥鱼这种性格的AI来说，在一个高智商模型的安排下进行集群合作是能最大规模展现能力的场景，而在 dsh 中，这种场景可以被 「智能体团队」 的官方插件实现，而且效果非常不错</p>
+<hr>
+<h2 id="piandomp">pi and omp</h2>
+<p><em>有点神</em></p>
+<p>pi 是一个更加极端的 dsh，本身只有四个标准工具能够调用，真正的做到了 「极简」 主义的 harness，在 Linux 下更是超级好用；<em>imicola</em> 的 Linux 作业需要交 4 份视频，而 <em>imicola</em> 非常懒惰不想自己弄，于是就在 pi 中丢下了一句「帮我做好四份Linux作业并且打包好需要上交的内容，本机有 OBS , 」就不管了，然后在 20 分钟后，ds 只花费了 0.8CNY 的消费，就将所有的东西都扔给我了。</p>
+<p>omp 则更类似 pi 的威力增强版，在 pi 的基础上加入了很多人见人爱的功能，比如 plan，goal，loop 等功能，对单个 LLM 的实力可以发挥的很充分。</p>
+<p>同时因为终端 Agent ，在前端渲染压力和 Agent 压力下，本身非常轻量，对系统的开销比较小(:spoiler[但是为什么 codebuddy CLI在终端里那么卡]),所以使用起来也是非常不烧心的</p>
+<hr>
+<h2 id="使用过一段时间">使用过一段时间</h2>
+<h2 id="opencode">OpenCode</h2>
+<p><em>终端Agent白月光</em></p>
+<p>一切都要从 claude code 自爆「开源」说起，opencode 诞生了，而恰逢此时 Zcode 还没诞生，<em>imicola</em> 手里还有嘎啦嘛的 Coding Plan 可以用,在被 A\ 理念气笑了的 <em>imicola</em> 从 ClaudeCode 怒而转向 OpenCode 中；美妙的 TUI 界面 , 极客般的配置，同时加上 <em>oh-my-opencode</em> 插件的威力增强，使得 Opencode 成为 <em>imicola</em> 终端 Agent 的白月光。</p>
+<p>但是具体要说好不好用吗，那真不一定有多好用; Opencode 原生框架非常的毛胚房，模式上只有 plan 和 build 两种模式，底层的 Harness loop 与 cc 的很像，但是 cc 好用的前提是用 claude，其他模型可能会比较 「水土不服」，所以 oc 用了一个很聪明的解决方式，就是 <em>精简化</em>，能让大多数模型在一个较为平均的水准下 work；</p>
+<p>而加入了 <em>oh-my-opencode</em> 的 oc，就如同模型能力放大器，omo 的策略是比较激进的调用子代理完成任务，并且根据不同的任务分发不同的子代理，这在一个 「有钱人」手上是非常吃香的，规划调用用 SOTA，苦活累活用一线模型；但是对于我们这种手里一般只有一家厂商 plan 的普通人来说， omo 的调度就有些过于激进了，对额度消耗的很快，而完成的任务说不定不如一个模型单线进行的优秀多少</p>
+<hr>
+<h2 id="claudecodecli">Claude Code CLI</h2>
+<p><em>标杆</em></p>
+<p>严格来说，Claude Code CLI 是我使用的第一个纯 Agent Harness 产品，作为编程产品领域的 GOTA Anthropic，虽然在公司风格和价值观这块不受大部分国人待见，公司本身也是处于神鬼二象性的神秘状态下。但是无可否认的是，A\ 确实开辟很多产品与 Agent 概念的先河</p>
+<p>cc 作为这么一款老牌产品，本身性能被调教的足够优秀，对自家模型的适应非常成功，乃至于成为很多 Agent 的底层借鉴设计。可以说 cc 已经可以作为 Harness 的标杆了，就和很多成熟优秀的产品一样。</p>
+<p><del>但是 cc 的 TUI 不好看，所以我不用它</del></p>
+<hr>
+<h2 id="vscodecopilot">Vscode Copilot</h2>
+<p><em>不好评价</em></p>
+<p>怎么评价 Copilot 呢? 在 Harness 发展出来之前，Copilot 在 LLM Coding 领域几乎是无可挑剔的；在坐拥 <em>GitHub</em> 超级无敌大仓库的优势下且计费政策改版之前的两年免费学生认证 Pro 来说，Copliot 以碾压的姿态胜过了市面上的编程产品，可是随着 Harness 的发展，Copilot 的能力似乎越来越更不上主流 AI Coding 产品了，并且随着 Claude Code 的推出，人们开始逐渐向无代码发展</p>
+<p>Vscode Copilot 最近也是在不断跟上时代，也出了 CIL 与自己的 独立智能体框架，但是反正我已经从 copliot 中脱离出来了，并且这个新的会员体系也将学生可以使用的 LLM 砍的所剩无几，自然也就没有使用 Copilot 的动力了</p>
+</div>
+    
+  </article>
+  <aside class="rail" aria-label="页面大纲与关联">
+<section class="rail-block">
+  <h2 class="rail-title">本文目录</h2>
+  <nav class="toc" id="toc" aria-label="本文目录">
+    <span class="toc-marker" id="toc-marker" aria-hidden="true"></span>
+    <ul><li class="g">
+    <a class="lvl-2" href="#目前主力使用">目前主力使用</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#chatgpt">ChatGPT</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#zcode">Zcode</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#antigravity">Antigravity</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#workbuddy">Workbuddy</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#trae">Trae</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#qoder">Qoder</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#deepseekharness">DeepSeek Harness</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#piandomp">pi and omp</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#使用过一段时间">使用过一段时间</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#opencode">OpenCode</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#claudecodecli">Claude Code CLI</a>
+    
+  </li><li class="g">
+    <a class="lvl-2" href="#vscodecopilot">Vscode Copilot</a>
+    
+  </li></ul>
+  </nav>
+</section>
+<section class="rail-block">
+  <h2 class="rail-title">同目录</h2>
+  <ul class="siblings"><li><a href="/%E6%9D%82%E9%A1%B9/%E7%88%B1%E5%9B%BD%E5%85%AC%E5%8F%B8OpenAI%E9%A3%9F%E7%94%A8%E6%89%8B%E5%86%8C.html">爱国公司OpenAI食用手册</a></li><li><a href="/%E6%9D%82%E9%A1%B9/%E7%9F%AD%E8%B7%AF%E8%BF%90%E7%AE%97%E7%AC%A6.html">短路运算符</a></li><li><a href="/%E6%9D%82%E9%A1%B9/%E6%8A%80%E6%9C%AF%E4%B8%8E%E8%A3%B9%E6%8C%9F.html">技术与裹挟</a></li><li><a href="/%E6%9D%82%E9%A1%B9/%E9%A3%9F%E7%94%A8SSH.html">食用SSH</a></li><li><a href="/%E6%9D%82%E9%A1%B9/%E6%AD%A3%E5%88%99%E8%A1%A8%E8%BE%BE%E5%BC%8F.html">正则表达式</a></li></ul>
+  <a class="rail-more" href="/cat/%E6%9D%82%E9%A1%B9.html">查看本目录 13 篇 →</a>
+</section>
+<div class="rail-controls">
+  <button type="button" class="rail-focus-btn" data-focus-toggle aria-pressed="false"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>专注阅读</span></button>
+  <button class="to-top" id="to-top" type="button"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>回到顶部</span></button>
+</div>
+</aside>
+</div>
+</main>
+<footer class="foot">
+  <div><span class="foot-mark">imicola</span> · 学习笔记档案</div>
+  <div><a href="/archive.html">归档</a> · <a href="/tags.html">标签</a> · <a href="#top">回到顶部</a></div>
+</footer>
+<div class="scrim" id="scrim" hidden></div>
+<button class="fab" id="fab" type="button" aria-label="回到顶部"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span class="fab-label">顶部</span></button>
+<nav class="bottom-nav" id="bottom-nav" aria-label="移动导航">
+  <a class="bottom-dest" href="/">
+    <span class="bottom-pill" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5h3V21h4a1 1 0 0 0 1-1V9.5"/></svg></span>
+    <span class="bottom-label">主页</span>
+  </a>
+  <button type="button" class="bottom-dest" id="mobile-drawer-toggle" aria-expanded="false" aria-controls="drawer">
+    <span class="bottom-pill" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h6l2 2h8a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V7A1.5 1.5 0 0 1 4 5.5Z"/><path d="M7.5 12h9M7.5 15.5h6"/></svg></span>
+    <span class="bottom-label">目录</span>
+  </button>
+  <a class="bottom-dest" href="/archive.html">
+    <span class="bottom-pill" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4.5" rx="1.5"/><path d="M5 8.5v10A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-10"/><path d="M9.5 13h5"/></svg></span>
+    <span class="bottom-label">归档</span>
+  </a>
+  <a class="bottom-dest" href="/tags.html">
+    <span class="bottom-pill" aria-hidden="true"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 3H6a2 2 0 0 0-2 2v6.5a2 2 0 0 0 .59 1.41l7.5 7.5a2 2 0 0 0 2.82 0l5.5-5.5a2 2 0 0 0 0-2.82l-7.5-7.5A2 2 0 0 0 12.5 3Z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg></span>
+    <span class="bottom-label">标签</span>
+  </a>
+</nav>
+<div class="search-scrim" id="search-scrim" hidden></div>
+<div class="search-dialog" id="search-dialog" role="dialog" aria-modal="true" aria-label="全局检索" hidden>
+  <div class="search-head">
+    <span class="search-head-icon" aria-hidden="true"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>
+    <input class="search-input" id="search-input" type="search" placeholder="搜索笔记标题、正文、标签或小节…" autocomplete="off" spellcheck="false" aria-label="搜索笔记">
+    <button class="icon-btn search-clear" id="search-clear" type="button" aria-label="清空搜索" hidden><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <button class="search-esc" id="search-close" type="button" aria-label="关闭搜索">Esc</button>
+  </div>
+  <div class="search-chips" id="search-chips" role="group" aria-label="按目录筛选"><button type="button" class="chip search-chip is-active" data-scope="all">全部<span class="count">247</span></button><button type="button" class="chip search-chip" data-cat="SRE入门" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">SRE入门<span class="count">73</span></button><button type="button" class="chip search-chip" data-cat="ACM" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">ACM<span class="count">55</span></button><button type="button" class="chip search-chip" data-cat="归档" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">归档<span class="count">53</span></button><button type="button" class="chip search-chip" data-cat="编程语言" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)">编程语言<span class="count">28</span></button><button type="button" class="chip search-chip" data-cat="imicola的思绪小屋" style="--cat-tone:var(--tone-6);--cat-bg:var(--tone-6-bg);--cat-on-bg:var(--tone-6-on-bg);--cat-surface:var(--tone-6-surface)">imicola的思绪小屋<span class="count">13</span></button><button type="button" class="chip search-chip" data-cat="杂项" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)">杂项<span class="count">13</span></button><button type="button" class="chip search-chip" data-cat="基础入门" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">基础入门<span class="count">11</span></button><button type="button" class="chip search-chip" data-cat="模板" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">模板<span class="count">1</span></button></div>
+  <div class="search-meta">
+    <span class="search-count" id="search-count">输入关键词开始检索 · 共 247 篇</span>
+    <span class="search-hints" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></span>
+  </div>
+  <div class="search-results" id="search-results" role="listbox" aria-label="搜索结果"></div>
+  <div class="search-empty empty" id="search-empty" hidden><strong>没有找到匹配的笔记</strong>换个关键词或切换目录试试。</div>
+</div>
+</body>
+</html>

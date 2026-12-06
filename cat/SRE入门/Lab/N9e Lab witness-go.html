@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>项目</title>
-<meta name="description" content="其实目前没有什么具体想法，现在还是一个为记录类似的玩具说是，目前思考的是写一个简单的监视界面，通过docker部署，然后做一个轻量化的分布式监视程序">
+<title>N9e Lab witness-go · imicola</title>
+<meta name="description" content="N9e Lab witness-go 目录下的 8 篇笔记">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%227%22%20fill%3D%22%23244B8C%22%2F%3E%3Cpath%20d%3D%22M12%206.2c3.2%200%205.8%202.6%205.8%205.8s-2.6%205.8-5.8%205.8S6.2%2015.2%206.2%2012c0-2.1%201-3.9%202.7-4.9%22%20fill%3D%22none%22%20stroke%3D%22%23FAF8F5%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.2%22%20fill%3D%22%23FAF8F5%22%2F%3E%3C%2Fsvg%3E">
 <script>(function(){try{var q=/[?&]theme=(light|dark)/.exec(location.search);var t=localStorage.getItem("garden-theme");var ok=/^(light|dark)$/.test(t);var m=window.matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light";document.documentElement.dataset.theme=q?q[1]:ok?t:m;}catch(e){}})()</script>
 <meta name="color-scheme" content="light dark">
@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/theme.css?v=3cee6521b">
 <script src="/assets/app.js?v=3cee6521b" defer></script>
 </head>
-<body id="top" data-page="note">
+<body id="top" data-page="folder">
 <a class="skip" href="#main">跳到正文</a>
 <nav class="nav-rail" id="nav-rail" aria-label="主导航">
   <div class="rail-top">
@@ -44,7 +44,7 @@
     </a>
   </div>
   <div class="rail-foot">
-    <button type="button" class="rail-icon-btn" id="focus-toggle" data-focus-toggle aria-pressed="false" aria-label="专注阅读" title="专注阅读 (F)"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+    
     <div class="rail-theme" role="group" aria-label="配色主题">
       <button type="button" class="rail-icon-btn" data-theme-set="light" aria-label="浅色主题" aria-pressed="true" title="浅色主题"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></button>
       <button type="button" class="rail-icon-btn" data-theme-set="dark" aria-label="深色主题" aria-pressed="false" title="深色主题"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg></button>
@@ -54,7 +54,7 @@
 <header class="mobile-bar has-title" id="mobile-bar">
   <div class="mobile-brand-wrap">
     <a class="mobile-brand" href="/"><svg class="icon icon-brand" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6" fill="currentColor" fill-opacity="0.14"/><path d="M12 6.5c3.2 0 5.5 2.3 5.5 5.5s-2.3 5.5-5.5 5.5S6.5 15.2 6.5 12c0-2.1 1-3.9 2.7-4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/></svg><span>imicola</span></a>
-    <span class="mobile-title" id="mobile-title">项目</span>
+    <span class="mobile-title" id="mobile-title">N9e Lab witness-go</span>
   </div>
   <div class="mobile-actions">
     <button class="mobile-search-btn" id="mobile-search-trigger" type="button" aria-label="搜索笔记" aria-haspopup="dialog" aria-controls="search-dialog">
@@ -69,9 +69,9 @@
 </header>
 <div class="float-bar has-title" id="float-bar" role="region" aria-label="阅读状态栏">
   <div class="float-bar-inner">
-    <span class="float-title" id="float-title">项目</span>
+    <span class="float-title" id="float-title">N9e Lab witness-go</span>
     <div class="float-actions">
-      <button type="button" class="float-btn" data-focus-toggle aria-pressed="false" aria-label="专注阅读" title="专注阅读 (F)"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+      
       <button type="button" class="float-btn float-search-btn" data-open-search aria-label="检索笔记" title="检索笔记 (⌘K)"><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><kbd class="float-kbd" aria-hidden="true">⌘K</kbd></button>
       <button type="button" class="float-btn float-theme-btn" data-theme-toggle aria-label="切换配色主题" title="切换配色主题"><span class="theme-icon-light" aria-hidden="true"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg></span><span class="theme-icon-dark" aria-hidden="true"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></span></button>
     </div>
@@ -82,7 +82,7 @@
   <div class="vault-sheet-head">
     <div>
       <h2 class="vault-sheet-title">知识库目录</h2>
-      <p class="vault-sheet-sub">237 篇笔记 · 67 个文件夹</p>
+      <p class="vault-sheet-sub">247 篇笔记 · 68 个文件夹</p>
     </div>
     <button type="button" class="icon-btn" id="drawer-close" aria-label="关闭目录"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
@@ -116,9 +116,9 @@
 </li><li class="tree-node" data-open="true">
   <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
     <button class="caret" type="button" aria-expanded="true" aria-label="展开或收起 SRE入门"></button>
-    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8.html">SRE入门</a><span class="count">63</span>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8.html">SRE入门</a><span class="count">73</span>
   </div>
-  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Docker.html">Docker</a><span class="count">3</span></div></li><li class="tree-node" data-open="false">
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-6);--cat-bg:var(--tone-6-bg);--cat-on-bg:var(--tone-6-on-bg);--cat-surface:var(--tone-6-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Docker.html">Docker</a><span class="count">3</span></div></li><li class="tree-node" data-open="false">
   <div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">
     <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 Go语言"></button>
     <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Go%E8%AF%AD%E8%A8%80.html">Go语言</a><span class="count">17</span>
@@ -127,15 +127,21 @@
 </li><li class="tree-node" data-open="false">
   <div class="tree-line" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">
     <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 k8s"></button>
-    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/k8s.html">k8s</a><span class="count">10</span>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/k8s.html">k8s</a><span class="count">13</span>
   </div>
-  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/k8s/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0.html">项目笔记</a><span class="count">8</span></div></li></ul></div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node" data-open="false">
+  <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+    <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 项目笔记"></button>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/k8s/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0.html">项目笔记</a><span class="count">11</span>
+  </div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/k8s/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0/%E9%A1%B9%E7%9B%AE%E9%97%AE%E9%A2%98%E5%85%AB%E8%82%A1.html">项目问题八股</a><span class="count">3</span></div></li></ul></div>
+</li></ul></div>
 </li><li class="tree-node" data-open="true">
-  <div class="tree-line" style="--cat-tone:var(--tone-6);--cat-bg:var(--tone-6-bg);--cat-on-bg:var(--tone-6-on-bg);--cat-surface:var(--tone-6-surface)">
+  <div class="tree-line" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)">
     <button class="caret" type="button" aria-expanded="true" aria-label="展开或收起 Lab"></button>
-    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab.html">Lab</a><span class="count">3</span>
+    <a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab.html">Lab</a><span class="count">10</span>
   </div>
-  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab/%E7%AE%80%E5%8D%95%E7%9A%84%E7%AB%AF%E5%8F%A3%E8%BF%BD%E8%B8%AA%E5%B7%A5%E5%85%B7.html">简单的端口追踪工具</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab/%E9%A1%B9%E7%9B%AE.html" aria-current="page">项目</a><span class="count">1</span></div></li></ul></div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab/N9e%20Lab%20witness-go.html" aria-current="page">N9e Lab witness-go</a><span class="count">8</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab/%E7%AE%80%E5%8D%95%E7%9A%84%E7%AB%AF%E5%8F%A3%E8%BF%BD%E8%B8%AA%E5%B7%A5%E5%85%B7.html">简单的端口追踪工具</a><span class="count">2</span></div></li></ul></div>
 </li><li class="tree-node" data-open="false">
   <div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
     <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 Linux"></button>
@@ -148,7 +154,7 @@
   </div>
   <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/Linux/%E9%AB%98%E7%BA%A7Linux%E7%9F%A5%E8%AF%86/proc.html">proc</a><span class="count">2</span></div></li></ul></div>
 </li></ul></div>
-</li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/%E5%B7%A5%E5%85%B7.html">工具</a><span class="count">4</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/%E6%8A%80%E5%B7%A7.html">技巧</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/%E7%BD%91%E7%BB%9C.html">网络</a><span class="count">1</span></div></li></ul></div>
+</li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/%E5%B7%A5%E5%85%B7.html">工具</a><span class="count">4</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/%E6%8A%80%E5%B7%A7.html">技巧</a><span class="count">2</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/SRE%E5%85%A5%E9%97%A8/%E7%BD%91%E7%BB%9C.html">网络</a><span class="count">1</span></div></li></ul></div>
 </li><li class="tree-node" data-open="false">
   <div class="tree-line" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)">
     <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 编程语言"></button>
@@ -220,7 +226,7 @@
     <button class="caret" type="button" aria-expanded="false" aria-label="展开或收起 杂项"></button>
     <a class="tree-label" href="/cat/%E6%9D%82%E9%A1%B9.html">杂项</a><span class="count">13</span>
   </div>
-  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E6%9D%82%E9%A1%B9/Latex.html">Latex</a><span class="count">4</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E6%9D%82%E9%A1%B9/%E6%8A%98%E8%85%BE.html">折腾</a><span class="count">2</span></div></li></ul></div>
+  <div class="tree-body"><ul class="tree" data-depth="1"><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E6%9D%82%E9%A1%B9/Latex.html">Latex</a><span class="count">3</span></div></li><li class="tree-node"><div class="tree-line" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)"><span class="caret is-leaf"></span><a class="tree-label" href="/cat/%E6%9D%82%E9%A1%B9/%E6%8A%98%E8%85%BE.html">折腾</a><span class="count">2</span></div></li></ul></div>
 </li></ul>
     </section>
     <section class="vault-section panel">
@@ -233,43 +239,40 @@
     </section>
   </div>
 </aside>
-<main id="main" class="stage stage--note">
-<div class="note-stage" id="note-stage">
-  <article class="note" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">
-    <header class="note-head">
-      <nav class="crumbs" aria-label="面包屑"><a href="/cat/SRE%E5%85%A5%E9%97%A8.html">SRE入门</a><span class="sep" aria-hidden="true">/</span><a href="/cat/SRE%E5%85%A5%E9%97%A8/Lab.html">Lab</a><span class="sep" aria-hidden="true">/</span><a href="/cat/SRE%E5%85%A5%E9%97%A8/Lab/%E9%A1%B9%E7%9B%AE.html">项目</a></nav>
-      <h1 class="note-title" data-vt="vt-n-1epf5pq">项目</h1>
-      <div class="note-meta"><span class="meta-item"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 9.5h18"/></svg><time datetime="2026-03-25">2026-03-25</time></span><span class="meta-item"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>65 字 · 约 1 分钟</span></span></div>
+<main id="main" class="stage stage--narrow">
+<article class="folder-page" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">
+  <nav class="crumbs" aria-label="面包屑"><a href="/">主页</a><span class="sep" aria-hidden="true">/</span><a href="/cat/SRE%E5%85%A5%E9%97%A8.html">SRE入门</a><span class="sep" aria-hidden="true">/</span><a href="/cat/SRE%E5%85%A5%E9%97%A8/Lab.html">Lab</a><span class="sep" aria-hidden="true">/</span><span>N9e Lab witness-go</span></nav>
+  <header class="note-head folder-head">
+    <h1 class="note-title" data-vt="vt-f-1mzn3k2">N9e Lab witness-go</h1>
+    <div class="note-meta">
+      <span class="meta-item"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span>8 篇笔记</span></span>
       
-    </header>
-    
-    <div class="prose"><ul>
-<li>其实目前没有什么具体想法，现在还是一个为记录类似的玩具说是，目前思考的是写一个简单的监视界面，通过docker部署，然后做一个轻量化的分布式监视程序</li>
-</ul>
-</div>
-    
-  </article>
-  <aside class="rail" aria-label="页面大纲与关联">
-<section class="rail-block">
-  <h2 class="rail-title">笔记信息</h2>
-  <dl class="rail-meta">
-    <div><dt>日期</dt><dd>2026-03-25</dd></div>
-    <div><dt>字数</dt><dd>65</dd></div>
-    <div><dt>阅读</dt><dd>约 1 分钟</dd></div>
-    <div><dt>目录</dt><dd><a href="/cat/SRE%E5%85%A5%E9%97%A8/Lab/%E9%A1%B9%E7%9B%AE.html">项目</a></dd></div>
-  </dl>
-</section>
-<section class="rail-block">
-  <h2 class="rail-title">本分类</h2>
-  <ul class="siblings"><li><a href="/SRE%E5%85%A5%E9%97%A8/k8s/0.K8s%E6%9E%B6%E6%9E%84.html">0.K8s架构</a></li><li><a href="/SRE%E5%85%A5%E9%97%A8/k8s/1.%E5%B0%86%E4%B8%80%E4%B8%AA%E6%9C%8D%E5%8A%A1%E6%94%BE%E5%85%A5%E9%9B%86%E7%BE%A4.html">1.将一个服务放入集群</a></li><li><a href="/SRE%E5%85%A5%E9%97%A8/k8s/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0/2.%E4%BB%8E%E8%AF%BBFact%E5%88%B0Cordon.html">2.从读Fact到Cordon</a></li><li><a href="/SRE%E5%85%A5%E9%97%A8/k8s/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0/5.%E4%B8%89%E4%B8%AA%E6%97%B6%E9%97%B4.html">5.三个时间</a></li><li><a href="/SRE%E5%85%A5%E9%97%A8/k8s/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0/6.%E4%BB%8E%20Go%20%E7%BB%93%E6%9E%84%E4%BD%93%E5%88%B0%20etcd%20%E6%8C%81%E4%B9%85%E5%8C%96.html">6.从 Go 结构体到 etcd 持久化</a></li></ul>
-  <a class="rail-more" href="/cat/SRE%E5%85%A5%E9%97%A8/Lab/%E9%A1%B9%E7%9B%AE.html">查看本目录 1 篇 →</a>
-</section>
-<div class="rail-controls">
-  <button type="button" class="rail-focus-btn" data-focus-toggle aria-pressed="false"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>专注阅读</span></button>
-  <button class="to-top" id="to-top" type="button"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>回到顶部</span></button>
-</div>
-</aside>
-</div>
+    </div>
+  </header>
+  
+  <section class="folder-block">
+    <h2 class="folder-block-head"><span>本目录</span><span class="folder-block-count">8 篇</span></h2>
+    <ol class="timeline"><li data-title="!?零锁?!" data-cat="sre入门">
+      <div class="row"><a href="/SRE%E5%85%A5%E9%97%A8/Lab/N9e%20Lab%20witness-go/5.%E5%8D%95%20Owner%20%E5%B9%B6%E5%8F%91%E9%A9%B1%E5%8A%A8%E5%A3%B3.html">!?零锁?!</a><time></time></div>
+    </li><li data-title="1.witness-go 是什么" data-cat="sre入门">
+      <div class="row"><a href="/SRE%E5%85%A5%E9%97%A8/Lab/N9e%20Lab%20witness-go/1.witness-go%20%E6%98%AF%E4%BB%80%E4%B9%88.html">1.witness-go 是什么</a><time></time></div>
+    </li><li data-title="2.身份分离与三类时间" data-cat="sre入门">
+      <div class="row"><a href="/SRE%E5%85%A5%E9%97%A8/Lab/N9e%20Lab%20witness-go/2.%E8%BA%AB%E4%BB%BD%E5%88%86%E7%A6%BB%E4%B8%8E%E4%B8%89%E7%B1%BB%E6%97%B6%E9%97%B4.html">2.身份分离与三类时间</a><time></time></div>
+    </li><li data-title="7.replay.judge 拦截假恢复" data-cat="sre入门">
+      <div class="row"><a href="/SRE%E5%85%A5%E9%97%A8/Lab/N9e%20Lab%20witness-go/7.replay.Judge%20%E6%8B%A6%E6%88%AA%E5%81%87%E6%81%A2%E5%A4%8D.html">7.replay.Judge 拦截假恢复</a><time></time></div>
+    </li><li data-title="8.面试表达" data-cat="sre入门">
+      <div class="row"><a href="/SRE%E5%85%A5%E9%97%A8/Lab/N9e%20Lab%20witness-go/8.%E9%9D%A2%E8%AF%95%E8%A1%A8%E8%BE%BE.html">8.面试表达</a><time></time></div>
+    </li><li data-title="多文件协调" data-cat="sre入门">
+      <div class="row"><a href="/SRE%E5%85%A5%E9%97%A8/Lab/N9e%20Lab%20witness-go/3.%E8%B7%A8%E5%B1%82%E9%87%87%E6%A0%B7%E4%B8%8E%E5%90%8C%20RunID%20%E9%98%B2%E8%B4%9F%E5%A2%9E%E9%87%8F.html">多文件协调</a><time></time></div>
+    </li><li data-title="notify.translaterecord设计" data-cat="sre入门">
+      <div class="row"><a href="/SRE%E5%85%A5%E9%97%A8/Lab/N9e%20Lab%20witness-go/6.%E9%80%9A%E7%9F%A5%E9%80%82%E9%85%8D%2C%E5%8E%9F%E5%AD%90%E8%90%BD%E7%9B%98%E4%B8%8E%E4%B8%A5%E6%A0%BC%E9%87%8D%E8%AF%BB.html">notify.TranslateRecord设计</a><time></time></div>
+    </li><li data-title="task 的独立副本结构" data-cat="sre入门">
+      <div class="row"><a href="/SRE%E5%85%A5%E9%97%A8/Lab/N9e%20Lab%20witness-go/4.%E5%89%8D%E5%90%8E%E7%AA%97%E7%BB%93%E6%9E%84.html">Task 的独立副本结构</a><time></time></div>
+    </li></ol>
+  </section>
+  
+  
+</article>
 </main>
 <footer class="foot">
   <div><span class="foot-mark">imicola</span> · 学习笔记档案</div>
@@ -303,9 +306,9 @@
     <button class="icon-btn search-clear" id="search-clear" type="button" aria-label="清空搜索" hidden><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     <button class="search-esc" id="search-close" type="button" aria-label="关闭搜索">Esc</button>
   </div>
-  <div class="search-chips" id="search-chips" role="group" aria-label="按目录筛选"><button type="button" class="chip search-chip is-active" data-scope="all">全部<span class="count">237</span></button><button type="button" class="chip search-chip" data-cat="SRE入门" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">SRE入门<span class="count">63</span></button><button type="button" class="chip search-chip" data-cat="ACM" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">ACM<span class="count">55</span></button><button type="button" class="chip search-chip" data-cat="归档" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">归档<span class="count">53</span></button><button type="button" class="chip search-chip" data-cat="编程语言" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)">编程语言<span class="count">28</span></button><button type="button" class="chip search-chip" data-cat="imicola的思绪小屋" style="--cat-tone:var(--tone-6);--cat-bg:var(--tone-6-bg);--cat-on-bg:var(--tone-6-on-bg);--cat-surface:var(--tone-6-surface)">imicola的思绪小屋<span class="count">13</span></button><button type="button" class="chip search-chip" data-cat="杂项" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)">杂项<span class="count">13</span></button><button type="button" class="chip search-chip" data-cat="基础入门" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">基础入门<span class="count">11</span></button><button type="button" class="chip search-chip" data-cat="模板" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">模板<span class="count">1</span></button></div>
+  <div class="search-chips" id="search-chips" role="group" aria-label="按目录筛选"><button type="button" class="chip search-chip is-active" data-scope="all">全部<span class="count">247</span></button><button type="button" class="chip search-chip" data-cat="SRE入门" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">SRE入门<span class="count">73</span></button><button type="button" class="chip search-chip" data-cat="ACM" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">ACM<span class="count">55</span></button><button type="button" class="chip search-chip" data-cat="归档" style="--cat-tone:var(--tone-3);--cat-bg:var(--tone-3-bg);--cat-on-bg:var(--tone-3-on-bg);--cat-surface:var(--tone-3-surface)">归档<span class="count">53</span></button><button type="button" class="chip search-chip" data-cat="编程语言" style="--cat-tone:var(--tone-4);--cat-bg:var(--tone-4-bg);--cat-on-bg:var(--tone-4-on-bg);--cat-surface:var(--tone-4-surface)">编程语言<span class="count">28</span></button><button type="button" class="chip search-chip" data-cat="imicola的思绪小屋" style="--cat-tone:var(--tone-6);--cat-bg:var(--tone-6-bg);--cat-on-bg:var(--tone-6-on-bg);--cat-surface:var(--tone-6-surface)">imicola的思绪小屋<span class="count">13</span></button><button type="button" class="chip search-chip" data-cat="杂项" style="--cat-tone:var(--tone-5);--cat-bg:var(--tone-5-bg);--cat-on-bg:var(--tone-5-on-bg);--cat-surface:var(--tone-5-surface)">杂项<span class="count">13</span></button><button type="button" class="chip search-chip" data-cat="基础入门" style="--cat-tone:var(--tone-1);--cat-bg:var(--tone-1-bg);--cat-on-bg:var(--tone-1-on-bg);--cat-surface:var(--tone-1-surface)">基础入门<span class="count">11</span></button><button type="button" class="chip search-chip" data-cat="模板" style="--cat-tone:var(--tone-2);--cat-bg:var(--tone-2-bg);--cat-on-bg:var(--tone-2-on-bg);--cat-surface:var(--tone-2-surface)">模板<span class="count">1</span></button></div>
   <div class="search-meta">
-    <span class="search-count" id="search-count">输入关键词开始检索 · 共 237 篇</span>
+    <span class="search-count" id="search-count">输入关键词开始检索 · 共 247 篇</span>
     <span class="search-hints" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></span>
   </div>
   <div class="search-results" id="search-results" role="listbox" aria-label="搜索结果"></div>
